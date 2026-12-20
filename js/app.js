@@ -1,8 +1,8 @@
-import { TEAMS, NAMES, logo, teamName } from "./teams.js?v=28";
-import { compactEvent } from "./compact.js?v=28";
-import { confetti, fiestaSound } from "./fiesta.js?v=28";
-import { buildFacts } from "./datos.js?v=28";
-import { computeTables } from "./tables.js?v=28";
+import { TEAMS, NAMES, logo, teamName } from "./teams.js?v=29";
+import { compactEvent } from "./compact.js?v=29";
+import { confetti, fiestaSound } from "./fiesta.js?v=29";
+import { buildFacts } from "./datos.js?v=29";
+import { computeTables } from "./tables.js?v=29";
 
 // ---------- Configuración ----------
 const REPO_RAW = "https://raw.githubusercontent.com/rda7777/liga-profesional/main/data/";
@@ -378,6 +378,8 @@ const P2025 = { "5": 62, "15": 53, "16": 53, "21": 40, "3": 57, "17": 66, "11": 
   "20": 39, "10060": 49, "8950": 38, "18": 51, "7764": 35, "9744": 43, "7767": 49, "2975": 34, "9": 38, "4": 37, "9785": 34, "11989": 42,
   "14": 33, "235": 35, "10158": 35, "11972": 0 };
 const DESCENDIDOS_2026 = ["9739", "19685"]; // Aldosivi y Estudiantes de Río Cuarto
+// Ascendidos a la Primera Nacional 2027 desde la B Metro / Federal A (se cargan a mano hasta que ESPN publique la temporada)
+const NUEVOS_NACIONAL_2027 = [{ name: "Arsenal de Sarandí", from: "Primera B Metropolitana" }];
 const ASCENDIDOS_2027 = [{ id: "6756", name: "Godoy Cruz" }]; // campeón de la Primera Nacional (falta el ganador del Reducido)
 function promedios2027() {
   const an = Object.fromEntries(annual().map((r) => [r.id, r]));
@@ -932,8 +934,9 @@ function viewNClubes() {
   const ids = nTeams().filter((id) => !asc.includes(id) && !bajan.includes(id)).concat(DESCENDIDOS_2026).sort((a, b) => teamName(a).localeCompare(teamName(b)));
   if (!nTeams().length) return `<p class="loading">Cargando…</p>`;
   return `<div class="card"><h2>Clubes de la Primera Nacional 2027<small>⭐ = favoritos</small></h2><div class="clubs">${ids.map((id) =>
-    clubCard(id, DESCENDIDOS_2026.includes(id) ? '<span class="cbadge down">⬇️ Descendió</span>' : "")).join("")}</div>
-    <div class="legend"><span>Ascendieron a Primera: ${asc.map((id) => `<a href="#/club/${id}">${esc(teamName(id))}</a>`).join(" y ")}. Descendieron de la Nacional: ${bajan.map((id) => esc(teamName(id))).join(", ")}. Los que suben de la B Metro y el Federal A se suman cuando ESPN los cargue.</span></div></div>`;
+    clubCard(id, DESCENDIDOS_2026.includes(id) ? '<span class="cbadge down">⬇️ Descendió</span>' : "")).join("")}${NUEVOS_NACIONAL_2027.map((t) =>
+    `<div class="clubnew"><span class="noesc">⚽</span>${esc(t.name)}<span class="cbadge up">⬆️ Ascendió</span></div>`).join("")}</div>
+    <div class="legend"><span>Ascendieron a Primera: ${asc.map((id) => `<a href="#/club/${id}">${esc(teamName(id))}</a>`).join(" y ")}. Descendieron de la Nacional: ${bajan.map((id) => esc(teamName(id))).join(", ")}. Ascendieron a la Nacional: ${NUEVOS_NACIONAL_2027.map((t) => `${esc(t.name)} (${esc(t.from)})`).join(", ")}.</span></div></div>`;
 }
 function viewNNoticias() {
   if (!S.news) return `<p class="loading">Cargando noticias…</p>`;
