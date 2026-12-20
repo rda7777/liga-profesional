@@ -1,8 +1,8 @@
-import { TEAMS, NAMES, logo, teamName } from "./teams.js?v=27";
-import { compactEvent } from "./compact.js?v=27";
-import { confetti, fiestaSound } from "./fiesta.js?v=27";
-import { buildFacts } from "./datos.js?v=27";
-import { computeTables } from "./tables.js?v=27";
+import { TEAMS, NAMES, logo, teamName } from "./teams.js?v=28";
+import { compactEvent } from "./compact.js?v=28";
+import { confetti, fiestaSound } from "./fiesta.js?v=28";
+import { buildFacts } from "./datos.js?v=28";
+import { computeTables } from "./tables.js?v=28";
 
 // ---------- Configuración ----------
 const REPO_RAW = "https://raw.githubusercontent.com/rda7777/liga-profesional/main/data/";

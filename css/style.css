@@ -288,3 +288,11 @@ body.app .top { padding-top: env(safe-area-inset-top); }
 .cbadge { display: block; font-size: 10px; font-weight: 700; margin-top: 3px; }
 .cbadge.up { color: var(--accent); }
 .cbadge.down { color: var(--down); }
+
+/* Versión web: todo más grande en pantallas de compu (el celular queda igual) */
+@media (min-width: 900px) {
+  .top, .view, .foot, .toasts { zoom: 1.2; }
+}
+@media (min-width: 1500px) {
+  .top, .view, .foot, .toasts { zoom: 1.35; }
+}
