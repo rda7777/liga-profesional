@@ -1,8 +1,8 @@
-import { TEAMS, NAMES, logo, teamName } from "./teams.js?v=25";
-import { compactEvent } from "./compact.js?v=25";
-import { confetti, fiestaSound } from "./fiesta.js?v=25";
-import { buildFacts } from "./datos.js?v=25";
-import { computeTables } from "./tables.js?v=25";
+import { TEAMS, NAMES, logo, teamName } from "./teams.js?v=26";
+import { compactEvent } from "./compact.js?v=26";
+import { confetti, fiestaSound } from "./fiesta.js?v=26";
+import { buildFacts } from "./datos.js?v=26";
+import { computeTables } from "./tables.js?v=26";
 
 // ---------- Configuración ----------
 const REPO_RAW = "https://raw.githubusercontent.com/rda7777/liga-profesional/main/data/";
@@ -397,8 +397,13 @@ function viewPromedios2027() {
   const body = pr.map((r, i) => `<tr class="${favs.has(r.id) ? "me" : ""}">
     <td class="pos">${i + 1}</td>${teamCell(r.id, dm[r.id])}<td class="pts">${r.prom.toFixed(3).replace(".", ",")}</td><td>${r.pts}</td><td>${r.pj}</td>
     <td class="hide-s">${r.p25 || "–"}</td><td class="hide-s">${r.p26}</td></tr>`).join("");
-  const asc = ASCENDIDOS_2027.map((t) => `<tr class="asc"><td class="pos">–</td><td class="tm"><a href="#/club/${t.id}">${img(t.id, "tlogo")}<span>${esc(t.name)}</span><span class="badge-asc">⬆️ Ascendido</span></a></td><td class="pts">–</td><td>0</td><td>0</td><td class="hide-s">–</td><td class="hide-s">–</td></tr>`).join("")
-    + `<tr class="asc"><td class="pos">–</td><td class="tm"><span class="tbd">Ganador del Reducido <span class="badge-asc">⬆️ A definir</span></span></td><td class="pts">–</td><td>0</td><td>0</td><td class="hide-s">–</td><td class="hide-s">–</td></tr>`;
+  // El ganador del Reducido se toma solo de los resultados de la final (ida y vuelta)
+  const fEv = nEvents().filter((e) => e.r === "f");
+  const redW = fEv.length ? nSeries(fEv, "f")[0]?.w : null;
+  const ascList = [...ASCENDIDOS_2027];
+  if (redW && !ascList.some((t) => t.id === redW)) ascList.push({ id: redW, name: NAMES["full" + redW] || teamName(redW) });
+  const asc = ascList.map((t) => `<tr class="asc"><td class="pos">–</td><td class="tm"><a href="#/club/${t.id}">${img(t.id, "tlogo")}<span>${esc(t.name)}</span><span class="badge-asc">⬆️ Ascendido</span></a></td><td class="pts">–</td><td>0</td><td>0</td><td class="hide-s">–</td><td class="hide-s">–</td></tr>`).join("")
+    + (redW ? "" : `<tr class="asc"><td class="pos">–</td><td class="tm"><span class="tbd">Ganador del Reducido <span class="badge-asc">⬆️ A definir</span></span></td><td class="pts">–</td><td>0</td><td>0</td><td class="hide-s">–</td><td class="hide-s">–</td></tr>`);
   return `<div class="card"><h2>Promedios del próximo torneo<small>2025 + 2026 (+ 2027)</small></h2>
     <table class="t"><thead><tr><th>#</th><th style="text-align:left">Equipo</th><th>Prom.</th><th>Pts</th><th>PJ</th><th class="hide-s">2025</th><th class="hide-s">2026</th></tr></thead><tbody>${body}${asc}</tbody></table>
     <div class="legend"><span>Sin Aldosivi ni Estudiantes de Río Cuarto (descendidos). Los ascendidos arrancan de cero y entran a la tabla cuando juegan. Los puntos de 2026 se actualizan solos hasta el final del Clausura.</span></div></div>`;
