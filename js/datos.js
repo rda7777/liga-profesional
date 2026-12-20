@@ -1,5 +1,5 @@
 // "Dato del día": curiosidades calculadas con los partidos del año.
-import { teamName } from "./teams.js?v=26";
+import { teamName } from "./teams.js?v=27";
 
 const minute = (clk) => {
   const m = String(clk).match(/(\d+)'?(?:\s*\+\s*(\d+))?/);

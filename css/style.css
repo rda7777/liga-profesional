@@ -284,3 +284,7 @@ body.app .top { padding-top: env(safe-area-inset-top); }
 .t .tbd { color: var(--muted); font-style: italic; }
 
 .advline { font-size: 12px; color: var(--ink); background: #fff7d6; border-top: 1px dashed #f0d77a; padding: 5px 12px; text-align: center; }
+
+.cbadge { display: block; font-size: 10px; font-weight: 700; margin-top: 3px; }
+.cbadge.up { color: var(--accent); }
+.cbadge.down { color: var(--down); }

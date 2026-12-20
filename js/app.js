@@ -1,8 +1,8 @@
-import { TEAMS, NAMES, logo, teamName } from "./teams.js?v=26";
-import { compactEvent } from "./compact.js?v=26";
-import { confetti, fiestaSound } from "./fiesta.js?v=26";
-import { buildFacts } from "./datos.js?v=26";
-import { computeTables } from "./tables.js?v=26";
+import { TEAMS, NAMES, logo, teamName } from "./teams.js?v=27";
+import { compactEvent } from "./compact.js?v=27";
+import { confetti, fiestaSound } from "./fiesta.js?v=27";
+import { buildFacts } from "./datos.js?v=27";
+import { computeTables } from "./tables.js?v=27";
 
 // ---------- Configuración ----------
 const REPO_RAW = "https://raw.githubusercontent.com/rda7777/liga-profesional/main/data/";
@@ -437,10 +437,22 @@ function viewPlayoffs() {
     ${evs.length ? `<div class="bracket">${cols}</div>` : `<p class="empty">Los playoffs todavía no empezaron.</p>`}</div>`;
 }
 
+// Ascendidos de la temporada (campeón de la Nacional + ganador del Reducido), calculados con los resultados
+function ascendidos() {
+  const ids = ASCENDIDOS_2027.map((t) => t.id);
+  const fEv = nEvents().filter((e) => e.r === "f");
+  const redW = fEv.length ? nSeries(fEv, "f")[0]?.w : null;
+  if (redW && !ids.includes(redW)) ids.push(redW);
+  return ids;
+}
+const clubCard = (id, badge = "") => `<a href="#/club/${id}">${img(id)}${esc(teamName(id))}${badge}${favs.has(id) ? ' <span class="fav">★</span>' : ""}</a>`;
 function viewClubes() {
-  const ids = Object.keys(TEAMS).sort((a, b) => TEAMS[a].short.localeCompare(TEAMS[b].short));
-  return `<div class="card"><h2>Clubes<small>⭐ = favoritos</small></h2><div class="clubs">${ids.map((id) =>
-    `<a href="#/club/${id}">${img(id)}${esc(TEAMS[id].short)}${favs.has(id) ? ' <span class="fav">★</span>' : ""}</a>`).join("")}</div></div>`;
+  const asc = ascendidos();
+  const ids = Object.keys(TEAMS).filter((id) => !DESCENDIDOS_2026.includes(id)).concat(asc)
+    .sort((a, b) => teamName(a).localeCompare(teamName(b)));
+  return `<div class="card"><h2>Clubes de Primera División 2027<small>⭐ = favoritos</small></h2><div class="clubs">${ids.map((id) =>
+    clubCard(id, asc.includes(id) ? '<span class="cbadge up">⬆️ Ascendió</span>' : "")).join("")}</div>
+    <div class="legend"><span>Descendieron a la Primera Nacional: ${DESCENDIDOS_2026.map((id) => `<a href="#/club/${id}">${esc(teamName(id))}</a>`).join(" y ")}.</span></div></div>`;
 }
 
 function newsList(items, withClub) {
@@ -915,10 +927,13 @@ function nTeams() {
   return ids.sort((a, b) => teamName(a).localeCompare(teamName(b)));
 }
 function viewNClubes() {
-  const ids = nTeams();
-  if (!ids.length) return `<p class="loading">Cargando…</p>`;
-  return `<div class="card"><h2>Clubes de la Primera Nacional<small>⭐ = favoritos</small></h2><div class="clubs">${ids.map((id) =>
-    `<a href="#/club/${id}">${img(id)}${esc(teamName(id))}${favs.has(id) ? ' <span class="fav">★</span>' : ""}</a>`).join("")}</div></div>`;
+  const asc = ascendidos();
+  const bajan = Object.values(S.standings.N || {}).flatMap((rows) => rows.slice(-2).map((r) => r.id)); // últimos 2 de cada zona
+  const ids = nTeams().filter((id) => !asc.includes(id) && !bajan.includes(id)).concat(DESCENDIDOS_2026).sort((a, b) => teamName(a).localeCompare(teamName(b)));
+  if (!nTeams().length) return `<p class="loading">Cargando…</p>`;
+  return `<div class="card"><h2>Clubes de la Primera Nacional 2027<small>⭐ = favoritos</small></h2><div class="clubs">${ids.map((id) =>
+    clubCard(id, DESCENDIDOS_2026.includes(id) ? '<span class="cbadge down">⬇️ Descendió</span>' : "")).join("")}</div>
+    <div class="legend"><span>Ascendieron a Primera: ${asc.map((id) => `<a href="#/club/${id}">${esc(teamName(id))}</a>`).join(" y ")}. Descendieron de la Nacional: ${bajan.map((id) => esc(teamName(id))).join(", ")}. Los que suben de la B Metro y el Federal A se suman cuando ESPN los cargue.</span></div></div>`;
 }
 function viewNNoticias() {
   if (!S.news) return `<p class="loading">Cargando noticias…</p>`;
