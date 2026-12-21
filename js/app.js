@@ -1,8 +1,8 @@
-import { TEAMS, NAMES, logo, teamName } from "./teams.js?v=29";
-import { compactEvent } from "./compact.js?v=29";
-import { confetti, fiestaSound } from "./fiesta.js?v=29";
-import { buildFacts } from "./datos.js?v=29";
-import { computeTables } from "./tables.js?v=29";
+import { TEAMS, NAMES, logo, teamName } from "./teams.js?v=30";
+import { compactEvent } from "./compact.js?v=30";
+import { confetti, fiestaSound } from "./fiesta.js?v=30";
+import { buildFacts } from "./datos.js?v=30";
+import { computeTables } from "./tables.js?v=30";
 
 // ---------- Configuración ----------
 const REPO_RAW = "https://raw.githubusercontent.com/rda7777/liga-profesional/main/data/";
@@ -522,7 +522,7 @@ function route() {
   return { lg: "lp", r: r || "partidos", arg };
 }
 const NAV = {
-  lp: [["#/", "partidos", "Partidos"], ["#/posiciones", "posiciones", "Zonas"], ["#/anual", "anual", "Anual"], ["#/promedios", "promedios", "Promedios"], ["#/playoffs", "playoffs", "Playoffs"], ["#/clubes", "clubes", "Clubes"], ["#/noticias", "noticias", "Noticias"], ["#/simulador", "simulador", "¿Y si…?"], ["#/tv", "tv", "📺 Pantalla grande"]],
+  lp: [["#/", "partidos", "Partidos"], ["#/posiciones", "posiciones", "Zonas"], ["#/anual", "anual", "Anual"], ["#/promedios", "promedios", "Promedios"], ["#/playoffs", "playoffs", "Playoffs"], ["#/clubes", "clubes", "Clubes"], ["#/noticias", "noticias", "Noticias"], ["#/tv", "tv", "📺 Pantalla grande"]],
   pn: [["#/nacional", "n-partidos", "Partidos"], ["#/nacional/zonas", "n-zonas", "Zonas"], ["#/nacional/ascenso", "n-ascenso", "Ascenso"], ["#/nacional/clubes", "n-clubes", "Clubes"], ["#/nacional/noticias", "n-noticias", "Noticias"], ["#/tv", "tv", "📺 Pantalla grande"]],
 };
 function paintNav(lg, r) {
@@ -985,7 +985,7 @@ function render(keepScroll = true) {
   paintNav(r === "tv" ? (S.lg || "lp") : lg, r);
   const v = $("#view");
   if (!S.ready) { v.innerHTML = `<p class="loading">Cargando…</p>`; return; }
-  const views = { partidos: viewPartidos, posiciones: viewPosiciones, anual: viewAnual, promedios: viewPromedios, playoffs: viewPlayoffs, clubes: viewClubes, noticias: viewNoticias, tv: viewTV, simulador: viewSimulador,
+  const views = { partidos: viewPartidos, posiciones: viewPosiciones, anual: viewAnual, promedios: viewPromedios, playoffs: viewPlayoffs, clubes: viewClubes, noticias: viewNoticias, tv: viewTV, 
     "n-partidos": viewNPartidos, "n-zonas": viewNZonas, "n-ascenso": viewNAscenso, "n-clubes": viewNClubes, "n-noticias": viewNNoticias };
   document.body.classList.toggle("tv", r === "tv");
   keepAwake(r === "tv");
