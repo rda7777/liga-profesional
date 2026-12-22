@@ -1,8 +1,8 @@
-import { TEAMS, NAMES, logo, teamName } from "./teams.js?v=30";
-import { compactEvent } from "./compact.js?v=30";
-import { confetti, fiestaSound } from "./fiesta.js?v=30";
-import { buildFacts } from "./datos.js?v=30";
-import { computeTables } from "./tables.js?v=30";
+import { TEAMS, NAMES, logo, teamName, SEASON } from "./teams.js?v=31";
+import { compactEvent } from "./compact.js?v=31";
+import { confetti, fiestaSound } from "./fiesta.js?v=31";
+import { buildFacts } from "./datos.js?v=31";
+import { computeTables } from "./tables.js?v=31";
 
 // ---------- Configuración ----------
 const REPO_RAW = "https://raw.githubusercontent.com/rda7777/liga-profesional/main/data/";
@@ -62,6 +62,15 @@ const TORNEO = { A: "Apertura", C: "Clausura" };
 const ROUND_NAME = { r16: "Octavos", qf: "Cuartos", sf: "Semifinales", f: "Final" };
 const ROUNDS = ["r16", "qf", "sf", "f"];
 const nameOf = (side) => teamName(side[0], side[4]);
+// Temporada de cada partido (Apertura y Clausura se juegan dentro del mismo año calendario)
+const evYear = (e) => e.y || +String(e.d).slice(0, 4);
+const isLP = (e) => e.t === "A" || e.t === "C";
+// Temporada vigente: la más nueva que haya publicado ESPN (2027 en adelante)
+function lpSeason() { let y = SEASON; for (const e of S.events.values()) if (isLP(e) && evYear(e) > y) y = evYear(e); return y; }
+function nSeason() { let y = 0; for (const e of S.events.values()) if (e.t === "N" && evYear(e) > y) y = evYear(e); return y; }
+const lpEvents = () => { const y = lpSeason(); return [...S.events.values()].filter((e) => isLP(e) && evYear(e) === y); };
+// Mes ESPN (AAAAMM) del mes actual y del siguiente
+const monthKeys = (n = 2) => { const d = new Date(); return Array.from({ length: n }, (_, i) => { const x = new Date(d.getFullYear(), d.getMonth() + i, 1); return `${x.getFullYear()}${String(x.getMonth() + 1).padStart(2, "0")}`; }); };
 
 async function getJSON(url, opts) {
   const r = await fetch(url, { cache: "no-store", ...opts });
@@ -79,7 +88,7 @@ async function loadFixture() {
     // Respaldo: directo de ESPN, mes por mes
     const year = new Date().getFullYear();
     data = { events: [] };
-    const months = Array.from({ length: 12 }, (_, i) => `${year}${String(i + 1).padStart(2, "0")}`);
+    const months = [year, year + 1].flatMap((y) => Array.from({ length: 12 }, (_, i) => `${y}${String(i + 1).padStart(2, "0")}`));
     const res = await Promise.allSettled(months.map((m) => getJSON(`${ESPN_SB}?dates=${m}&limit=500`)));
     res.forEach((r) => r.status === "fulfilled" && r.value.events?.forEach((e) => data.events.push(compactEvent(e))));
   }
@@ -90,7 +99,7 @@ async function loadFixture() {
   if (!nac) {
     const year = new Date().getFullYear();
     nac = { events: [] };
-    const months = Array.from({ length: 12 }, (_, i) => `${year}${String(i + 1).padStart(2, "0")}`);
+    const months = [year, year + 1].flatMap((y) => Array.from({ length: 12 }, (_, i) => `${y}${String(i + 1).padStart(2, "0")}`));
     const res = await Promise.allSettled(months.map((m) => getJSON(`${ESPN_SB2}?dates=${m}&limit=500`)));
     res.forEach((r) => r.status === "fulfilled" && r.value.events?.forEach((e) => nac.events.push(compactEvent(e, "pn"))));
   }
@@ -112,10 +121,8 @@ async function refreshUpcoming(force = false) {
     for (const [lg, base] of [["lp", ESPN_SB], ["pn", ESPN_SB2]]) {
       const d0 = await getJSON(base).catch(() => null);
       if (!d0) continue;
-      const cal = (d0.leagues?.[0]?.calendar || []).flatMap((c) => typeof c === "string" ? [c] : (c.entries || []).map((x) => x.startDate || x.value)).filter(Boolean);
-      const from = Date.now() - 2 * 86400000, to = Date.now() + 30 * 86400000;
-      const days = [...new Set(cal.filter((c) => { const t = Date.parse(c); return t >= from && t <= to; }).map((c) => c.slice(0, 10).replace(/-/g, "")))].slice(0, 15);
-      const lists = [d0, ...(await Promise.all(days.map((k) => getJSON(`${base}?dates=${k}`).catch(() => null))))];
+      // Mes actual y el siguiente (así entra también el fixture de la temporada nueva apenas ESPN lo publica)
+      const lists = [d0, ...(await Promise.all(monthKeys(2).map((k) => getJSON(`${base}?dates=${k}&limit=500`).catch(() => null))))];
       for (const d of lists) for (const raw of d?.events || []) {
         const e = compactEvent(raw, lg);
         const cur = S.events.get(e.id);
@@ -130,7 +137,7 @@ async function refreshUpcoming(force = false) {
 async function loadStandings() {
   await Promise.all([...Object.entries(SEASONTYPE).map(async ([t, st]) => {
     try {
-      const d = await getJSON(`${ESPN_ST}?seasontype=${st}`);
+      const d = await getJSON(`${ESPN_ST}?season=${lpSeason()}&seasontype=${st}`);
       const zones = {};
       for (const c of d.children || []) {
         const z = (c.name || "").slice(-1);
@@ -139,7 +146,7 @@ async function loadStandings() {
           return { id: String(e.team.id), rank: s.rank, pj: s.gamesPlayed, g: s.wins, e: s.ties, p: s.losses, gf: s.pointsFor, gc: s.pointsAgainst, pts: s.points };
         }).sort((a, b) => a.rank - b.rank);
       }
-      if (Object.keys(zones).length) S.standings[t] = zones;
+      if (Object.keys(zones).length) S.standings[t] = zones; else if (t === "C") S.standings.C = null;
     } catch (e) { console.warn("standings", t, e); }
   }), loadStandingsN()]);
 }
@@ -191,7 +198,7 @@ function zoneOf(id) {
 }
 
 function roundsInfo(t) {
-  const reg = [...S.events.values()].filter((e) => e.t === t && e.r === "reg").sort((a, b) => a.d.localeCompare(b.d));
+  const reg = lpEvents().filter((e) => e.t === t && e.r === "reg").sort((a, b) => a.d.localeCompare(b.d));
   const idx = {}, count = {};
   for (const e of reg) for (const id of [e.h[0], e.a[0]]) { count[id] = (count[id] || 0) + 1; }
   const seen = {};
@@ -217,12 +224,12 @@ function promedios(an) {
     const b = TEAMS[r.id]?.base || [0, 0];
     const pts = b[0] + r.pts, pj = b[1] + r.pj;
     return { id: r.id, base: b[0], y26: r.pts, pts, pj, prom: pj ? pts / pj : 0 };
-  }).sort((a, b) => b.prom - a.prom || b.pts - a.pts);
+  }).sort((a, b) => (b.pj > 0) - (a.pj > 0) || b.prom - a.prom || b.pts - a.pts);
 }
 
 function relegated() {
-  const an = annual(), pr = promedios(an);
-  if (an.length < 2) return { byProm: null, byAnual: null };
+  const an = annual(), pr = promedios(an).filter((r) => r.pj > 0);
+  if (an.length < 2 || !an.some((r) => r.pj > 0) || !pr.length) return { byProm: null, byAnual: null };
   const byProm = pr.at(-1).id;
   let byAnual = an.at(-1).id;
   if (byAnual === byProm) byAnual = an.at(-2).id;
@@ -233,7 +240,7 @@ function liveEvents() { return [...S.events.values()].filter((e) => e.st === "in
 function liveTeam(id) { return liveEvents().find((e) => e.h[0] === id || e.a[0] === id); }
 
 function currentTorneo() {
-  const all = [...S.events.values()].filter((e) => e.t === "A" || e.t === "C");
+  const all = lpEvents();
   const live = all.find((e) => e.st === "in");
   if (live) return live.t;
   const next = all.filter((e) => e.st === "pre").sort((a, b) => a.d.localeCompare(b.d))[0];
@@ -301,9 +308,9 @@ function teamCell(id, mark = "") {
   return `<td class="tm"><a href="#/club/${id}">${img(id, "tlogo")}<span>${esc(teamName(id))}</span>${dzIcon(mark)}${lv ? `<span class="livebadge">${lv.h[1] ?? 0}-${lv.a[1] ?? 0}</span>` : ""}</a></td>`;
 }
 
-function zoneTable(rows, title, sub) {
+function zoneTable(rows, title, sub, q = 8) {
   if (!rows) return "";
-  const body = rows.map((r, i) => `<tr class="${i < 8 ? "q" : ""}${favs.has(r.id) ? " me" : ""}">
+  const body = rows.map((r, i) => `<tr class="${i < q ? "q" : ""}${favs.has(r.id) ? " me" : ""}">
     <td class="pos">${i + 1}</td>${teamCell(r.id)}<td class="pts">${r.pts}</td><td>${r.pj}</td>
     <td class="hide-s">${r.g}</td><td class="hide-s">${r.e}</td><td class="hide-s">${r.p}</td>
     <td class="hide-s">${r.gf}</td><td class="hide-s">${r.gc}</td><td>${r.gf - r.gc > 0 ? "+" : ""}${r.gf - r.gc}</td></tr>`).join("");
@@ -313,7 +320,7 @@ function zoneTable(rows, title, sub) {
 // ---------- Vistas ----------
 function viewPartidos() {
   const t = S.sel.torneo || currentTorneo();
-  const evs = [...S.events.values()].filter((e) => e.t === t);
+  const evs = lpEvents().filter((e) => e.t === t);
   const idx = roundsInfo(t);
   const roundOf = (e) => (e.r === "reg" ? "F" + idx[e.id] : e.r);
   const keys = [...new Set(evs.map(roundOf))].filter((k) => k !== "Fundefined")
@@ -328,22 +335,28 @@ function viewPartidos() {
   const label = (k) => (k[0] === "F" ? "Fecha " + k.slice(1) : ROUND_NAME[k]);
   const list = evs.filter((e) => roundOf(e) === round).sort((a, b) => a.d.localeCompare(b.d) || nameOf(a.h).localeCompare(nameOf(b.h)));
   const zTag = (e) => {
-    if (e.r !== "reg") return "";
+    if (e.r !== "reg" || singleTable()) return "";
     const zh = zoneOf(e.h[0]), za = zoneOf(e.a[0]);
     return zh && zh === za ? "Zona " + zh : "Interzonal";
   };
   return `${liveBlock()}${favsBlock()}${factCard()}
     <div class="seg">${["A", "C"].map((k) => `<button data-torneo="${k}" class="${k === t ? "act" : ""}">${TORNEO[k]}</button>`).join("")}</div>
     <div class="chips">${keys.map((k) => `<button class="chip${k === round ? " act" : ""}${liveR.has(k) ? " live" : ""}" data-round="${k}">${label(k)}</button>`).join("")}</div>
-    <div class="card"><h2>${TORNEO[t]} · ${label(round) || ""}</h2>${matchesByDay(list, zTag)}</div>`;
+    <div class="card"><h2>${TORNEO[t]} ${lpSeason()} · ${label(round) || ""}</h2>${list.length ? matchesByDay(list, zTag) : `<p class="empty">Todavía no hay partidos programados del ${TORNEO[t]} ${lpSeason()}.</p>`}</div>`;
 }
 
+// Desde 2027 no hay zonas: una sola tabla de 30 (ESPN la publica como un único grupo)
+function singleTable() { const z = S.standings.C || S.standings.A; return z ? Object.keys(z).length === 1 : lpSeason() >= 2027; }
 function viewPosiciones() {
   const t = S.sel.tTabla || (S.standings.C ? "C" : "A");
-  const z = S.standings[t];
-  return `<div class="seg">${["A", "C"].map((k) => `<button data-ttabla="${k}" class="${k === t ? "act" : ""}">${TORNEO[k]}</button>`).join("")}</div>
-    ${z ? `<div class="grid2">${zoneTable(z.A, `Zona A · ${TORNEO[t]}`)}${zoneTable(z.B, `Zona B · ${TORNEO[t]}`)}</div>` : `<p class="loading">Cargando posiciones…</p>`}
-    <div class="legend"><span><i style="background:var(--accent)"></i>Clasifica a octavos (8 mejores de cada zona)</span></div>`;
+  const z = S.standings[t], y = lpSeason();
+  const one = z && Object.keys(z).length === 1;
+  const empty = z && !Object.values(z).flat().some((r) => r.pj > 0);
+  return `<div class="seg">${["A", "C"].map((k) => `<button data-ttabla="${k}" class="${k === t ? "act" : ""}">${TORNEO[k]} ${y}</button>`).join("")}</div>
+    ${!z ? (t === "C" ? `<p class="empty">El Clausura ${y} todavía no empezó.</p>` : `<p class="loading">Cargando posiciones…</p>`)
+      : one ? zoneTable(Object.values(z)[0], `${TORNEO[t]} ${y}`, empty ? "todavía no empezó" : "fase regular · 15 fechas", 16)
+      : `<div class="grid2">${zoneTable(z.A, `Zona A · ${TORNEO[t]}`)}${zoneTable(z.B, `Zona B · ${TORNEO[t]}`)}</div>`}
+    <div class="legend"><span><i style="background:var(--accent)"></i>${one || !z ? "Clasifican a octavos los 16 mejores (1° vs 16°, 2° vs 15°…, partido único)" : "Clasifica a octavos (8 mejores de cada zona)"}</span></div>`;
 }
 
 function viewAnual() {
@@ -354,67 +367,30 @@ function viewAnual() {
   const body = an.map((r, i) => `<tr class="${i < 3 ? "lib" : ""}${r.id === byAnual ? " down" : ""}${favs.has(r.id) ? " me" : ""}">
     <td class="pos">${i + 1}</td>${teamCell(r.id, dm[r.id])}<td class="pts">${r.pts}</td><td>${r.pj}</td>
     <td class="hide-s">${r.g}</td><td class="hide-s">${r.e}</td><td class="hide-s">${r.p}</td><td class="hide-s">${r.gf}</td><td class="hide-s">${r.gc}</td><td>${r.gf - r.gc > 0 ? "+" : ""}${r.gf - r.gc}</td></tr>`).join("");
-  return `<div class="card"><h2>Tabla anual 2026<small>Apertura + Clausura (fase regular)</small></h2>
+  return `<div class="card"><h2>Tabla anual ${lpSeason()}<small>Apertura + Clausura (fase regular)</small></h2>
     <table class="t"><thead><tr><th>#</th><th style="text-align:left">Equipo</th><th>Pts</th><th>PJ</th><th class="hide-s">G</th><th class="hide-s">E</th><th class="hide-s">P</th><th class="hide-s">GF</th><th class="hide-s">GC</th><th>DG</th></tr></thead><tbody>${body}</tbody></table>
-    <div class="legend"><span><i style="background:var(--lib)"></i>Copa Libertadores (3 mejores; si ya clasificaron por título, el cupo pasa al siguiente)</span><span><i style="background:var(--down)"></i>Desciende por tabla anual</span></div></div>`;
+    <div class="legend"><span>🏆 El 1° es el Campeón de Liga.</span><span><i style="background:var(--lib)"></i>Copa Libertadores (3 mejores; si ya clasificaron por título, el cupo pasa al siguiente)</span><span><i style="background:var(--down)"></i>Desciende por tabla anual</span></div></div>`;
 }
 
-function viewPromediosActual() {
+function viewPromedios() {
   const pr = promedios(annual());
   if (!pr.length) return `<p class="loading">Cargando…</p>`;
+  const y = lpSeason();
   const { byProm, byAnual } = relegated();
   const dm = dangerMarks(pr, [byProm, byAnual], NEAR_LP);
-  const body = pr.map((r, i) => `<tr class="${r.id === byProm ? "down" : ""}${favs.has(r.id) ? " me" : ""}">
-    <td class="pos">${i + 1}</td>${teamCell(r.id, dm[r.id])}<td class="pts">${r.prom.toFixed(3).replace(".", ",")}</td><td>${r.pts}</td><td>${r.pj}</td>
-    <td class="hide-s">${r.base}</td><td class="hide-s">${r.y26}</td></tr>`).join("");
-  return `<div class="card"><h2>Promedios<small>2024 + 2025 + 2026</small></h2>
-    <table class="t"><thead><tr><th>#</th><th style="text-align:left">Equipo</th><th>Prom.</th><th>Pts</th><th>PJ</th><th class="hide-s">24-25</th><th class="hide-s">2026</th></tr></thead><tbody>${body}</tbody></table>
-    <div class="legend"><span><i style="background:var(--down)"></i>Desciende por promedios. Si el mismo club es último en ambas tablas, el segundo descenso es para el anteúltimo de la anual.</span></div></div>`;
+  const body = pr.map((r, i) => `<tr class="${r.id === byProm ? "down" : ""}${favs.has(r.id) ? " me" : ""}${r.pj ? "" : " asc"}">
+    <td class="pos">${r.pj ? i + 1 : "–"}</td>${teamCell(r.id, dm[r.id])}<td class="pts">${r.pj ? r.prom.toFixed(3).replace(".", ",") : "–"}</td><td>${r.pts}</td><td>${r.pj}</td>
+    <td class="hide-s">${r.base || "–"}</td><td class="hide-s">${r.y26}</td></tr>`).join("");
+  return `<div class="card"><h2>Promedios ${y}<small>${y - 2} + ${y - 1} + ${y}</small></h2>
+    <table class="t"><thead><tr><th>#</th><th style="text-align:left">Equipo</th><th>Prom.</th><th>Pts</th><th>PJ</th><th class="hide-s">${String(y - 2).slice(2)}-${String(y - 1).slice(2)}</th><th class="hide-s">${y}</th></tr></thead><tbody>${body}</tbody></table>
+    <div class="legend"><span><i style="background:var(--down)"></i>Desciende por promedios. Si el mismo club es último en ambas tablas, el segundo descenso es para el anteúltimo de la anual.</span><span>Los ascendidos (${ASCENDIDOS.map((id) => esc(teamName(id))).join(" y ")}) arrancan de cero: sólo cuentan sus temporadas en Primera y entran a la tabla cuando juegan.</span></div></div>`;
 }
 
-// ---------- Promedios del próximo torneo (2027): 2025 + 2026, sin descendidos y con ascendidos ----------
-// Puntos de 2025 (32 PJ) de la tabla de El Gráfico; los de 2026 salen de la tabla anual en vivo.
-const P2025 = { "5": 62, "15": 53, "16": 53, "21": 40, "3": 57, "17": 66, "11": 47, "10": 47, "12": 50, "19": 34, "8": 42, "17702": 52,
-  "20": 39, "10060": 49, "8950": 38, "18": 51, "7764": 35, "9744": 43, "7767": 49, "2975": 34, "9": 38, "4": 37, "9785": 34, "11989": 42,
-  "14": 33, "235": 35, "10158": 35, "11972": 0 };
+// ---------- Cambios de categoría para la temporada 2027 ----------
 const DESCENDIDOS_2026 = ["9739", "19685"]; // Aldosivi y Estudiantes de Río Cuarto
+const ASCENDIDOS = ["6756", "18260"]; // Godoy Cruz (campeón de la Nacional) y Deportivo Madryn (Reducido)
 // Ascendidos a la Primera Nacional 2027 desde la B Metro / Federal A (se cargan a mano hasta que ESPN publique la temporada)
 const NUEVOS_NACIONAL_2027 = [{ name: "Arsenal de Sarandí", from: "Primera B Metropolitana" }];
-const ASCENDIDOS_2027 = [{ id: "6756", name: "Godoy Cruz" }]; // campeón de la Primera Nacional (falta el ganador del Reducido)
-function promedios2027() {
-  const an = Object.fromEntries(annual().map((r) => [r.id, r]));
-  const rows = Object.keys(P2025).filter((id) => !DESCENDIDOS_2026.includes(id)).map((id) => {
-    const r = an[id] || { pts: 0, pj: 0 };
-    const p25 = P2025[id], pj25 = p25 || id !== "11972" ? 32 : 0;
-    const pts = p25 + r.pts, pj = pj25 + r.pj;
-    return { id, p25, p26: r.pts, pts, pj, prom: pj ? pts / pj : 0 };
-  }).sort((a, b) => b.prom - a.prom || b.pts - a.pts);
-  return rows;
-}
-function viewPromedios2027() {
-  const pr = promedios2027();
-  if (!annual().length) return `<p class="loading">Cargando…</p>`;
-  const lastId = pr.at(-1)?.id;
-  const dm = dangerMarks(pr, [lastId], NEAR_LP);
-  const body = pr.map((r, i) => `<tr class="${favs.has(r.id) ? "me" : ""}">
-    <td class="pos">${i + 1}</td>${teamCell(r.id, dm[r.id])}<td class="pts">${r.prom.toFixed(3).replace(".", ",")}</td><td>${r.pts}</td><td>${r.pj}</td>
-    <td class="hide-s">${r.p25 || "–"}</td><td class="hide-s">${r.p26}</td></tr>`).join("");
-  // El ganador del Reducido se toma solo de los resultados de la final (ida y vuelta)
-  const fEv = nEvents().filter((e) => e.r === "f");
-  const redW = fEv.length ? nSeries(fEv, "f")[0]?.w : null;
-  const ascList = [...ASCENDIDOS_2027];
-  if (redW && !ascList.some((t) => t.id === redW)) ascList.push({ id: redW, name: NAMES["full" + redW] || teamName(redW) });
-  const asc = ascList.map((t) => `<tr class="asc"><td class="pos">–</td><td class="tm"><a href="#/club/${t.id}">${img(t.id, "tlogo")}<span>${esc(t.name)}</span><span class="badge-asc">⬆️ Ascendido</span></a></td><td class="pts">–</td><td>0</td><td>0</td><td class="hide-s">–</td><td class="hide-s">–</td></tr>`).join("")
-    + (redW ? "" : `<tr class="asc"><td class="pos">–</td><td class="tm"><span class="tbd">Ganador del Reducido <span class="badge-asc">⬆️ A definir</span></span></td><td class="pts">–</td><td>0</td><td>0</td><td class="hide-s">–</td><td class="hide-s">–</td></tr>`);
-  return `<div class="card"><h2>Promedios del próximo torneo<small>2025 + 2026 (+ 2027)</small></h2>
-    <table class="t"><thead><tr><th>#</th><th style="text-align:left">Equipo</th><th>Prom.</th><th>Pts</th><th>PJ</th><th class="hide-s">2025</th><th class="hide-s">2026</th></tr></thead><tbody>${body}${asc}</tbody></table>
-    <div class="legend"><span>Sin Aldosivi ni Estudiantes de Río Cuarto (descendidos). Los ascendidos arrancan de cero y entran a la tabla cuando juegan. Los puntos de 2026 se actualizan solos hasta el final del Clausura.</span></div></div>`;
-}
-function viewPromedios() {
-  const t = S.sel.promT || "2027";
-  return `<div class="seg"><button data-promt="2026" class="${t === "2026" ? "act" : ""}">Temporada 2026</button><button data-promt="2027" class="${t === "2027" ? "act" : ""}">Próximo torneo (2027)</button></div>
-    ${t === "2026" ? viewPromediosActual() : viewPromedios2027()}`;
-}
 
 function bracketMatch(e) {
   if (!e) return `<div class="bm"><div class="bt">A definir</div><div class="bt">A definir</div></div>`;
@@ -423,8 +399,9 @@ function bracketMatch(e) {
 }
 
 function viewPlayoffs() {
-  const t = S.sel.tPlay || (["C", "A"].find((k) => [...S.events.values()].some((e) => e.t === k && e.r !== "reg")) || "C");
-  const evs = [...S.events.values()].filter((e) => e.t === t && e.r !== "reg").sort((a, b) => a.d.localeCompare(b.d) || a.id.localeCompare(b.id));
+  const season = lpEvents();
+  const t = S.sel.tPlay || (["C", "A"].find((k) => season.some((e) => e.t === k && e.r !== "reg")) || "A");
+  const evs = season.filter((e) => e.t === t && e.r !== "reg").sort((a, b) => a.d.localeCompare(b.d) || a.id.localeCompare(b.id));
   const need = { r16: 8, qf: 4, sf: 2, f: 1 };
   const cols = ROUNDS.map((r) => {
     const list = evs.filter((e) => e.r === r);
@@ -434,25 +411,17 @@ function viewPlayoffs() {
   const fin = evs.find((e) => e.r === "f" && e.st === "post");
   const champ = fin ? (fin.h[3] ? fin.h : fin.a) : null;
   return `<div class="seg">${["A", "C"].map((k) => `<button data-tplay="${k}" class="${k === t ? "act" : ""}">${TORNEO[k]}</button>`).join("")}</div>
-    <div class="card"><h2>Playoffs · ${TORNEO[t]}<small>Partido único</small></h2>
+    <div class="card"><h2>Playoffs · ${TORNEO[t]} ${lpSeason()}<small>Partido único</small></h2>
     ${champ ? `<div class="champ">${img(champ[0])}🏆 <b>${esc(nameOf(champ))}</b> campeón del ${TORNEO[t]}</div>` : ""}
     ${evs.length ? `<div class="bracket">${cols}</div>` : `<p class="empty">Los playoffs todavía no empezaron.</p>`}</div>`;
 }
 
-// Ascendidos de la temporada (campeón de la Nacional + ganador del Reducido), calculados con los resultados
-function ascendidos() {
-  const ids = ASCENDIDOS_2027.map((t) => t.id);
-  const fEv = nEvents().filter((e) => e.r === "f");
-  const redW = fEv.length ? nSeries(fEv, "f")[0]?.w : null;
-  if (redW && !ids.includes(redW)) ids.push(redW);
-  return ids;
-}
+function ascendidos() { return ASCENDIDOS; }
 const clubCard = (id, badge = "") => `<a href="#/club/${id}">${img(id)}${esc(teamName(id))}${badge}${favs.has(id) ? ' <span class="fav">★</span>' : ""}</a>`;
 function viewClubes() {
   const asc = ascendidos();
-  const ids = Object.keys(TEAMS).filter((id) => !DESCENDIDOS_2026.includes(id)).concat(asc)
-    .sort((a, b) => teamName(a).localeCompare(teamName(b)));
-  return `<div class="card"><h2>Clubes de Primera División 2027<small>⭐ = favoritos</small></h2><div class="clubs">${ids.map((id) =>
+  const ids = Object.keys(TEAMS).sort((a, b) => teamName(a).localeCompare(teamName(b)));
+  return `<div class="card"><h2>Clubes de Primera División ${lpSeason()}<small>⭐ = favoritos</small></h2><div class="clubs">${ids.map((id) =>
     clubCard(id, asc.includes(id) ? '<span class="cbadge up">⬆️ Ascendió</span>' : "")).join("")}</div>
     <div class="legend"><span>Descendieron a la Primera Nacional: ${DESCENDIDOS_2026.map((id) => `<a href="#/club/${id}">${esc(teamName(id))}</a>`).join(" y ")}.</span></div></div>`;
 }
@@ -470,6 +439,7 @@ function viewClub(id) {
   const z = zoneOf(id);
   const tz = S.standings.C ? "C" : "A";
   const zpos = (S.standings[tz]?.[z] || []).findIndex((r) => r.id === id) + 1;
+  const zl = singleTable() ? "" : "Zona " + (z || "") + " · ";
   const apos = an.findIndex((r) => r.id === id) + 1;
   const ppos = pr.findIndex((r) => r.id === id) + 1;
   const prom = pr.find((r) => r.id === id);
@@ -482,10 +452,10 @@ function viewClub(id) {
   }).join("");
   const upcoming = evs.filter((e) => e.st !== "post");
   const recent = played.slice(-8).reverse();
-  return `<div class="card"><div class="chead">${img(id)}<div><h1>${esc(T.name)}</h1><div style="color:var(--muted);font-size:13px">${z ? "Zona " + z : ""}</div></div>
+  return `<div class="card"><div class="chead">${img(id)}<div><h1>${esc(T.name)}</h1><div style="color:var(--muted);font-size:13px">${z && !singleTable() ? "Zona " + z : "Primera División " + lpSeason()}</div></div>
       <button class="star${favs.has(id) ? " on" : ""}" data-fav="${id}">${favs.has(id) ? "★ Favorito" : "☆ Seguir"}</button></div>
     <div class="stats">
-      <div class="stat"><b>${zpos || "-"}°</b><span>Zona ${z || ""} · ${TORNEO[tz]}</span></div>
+      <div class="stat"><b>${zpos || "-"}°</b><span>${zl}${TORNEO[tz]}</span></div>
       <div class="stat${rel.byAnual === id ? " bad" : ""}"><b>${apos || "-"}°</b><span>Tabla anual · ${an[apos - 1]?.pts ?? "-"} pts</span></div>
       <div class="stat${rel.byProm === id ? " bad" : ""}"><b>${ppos || "-"}°</b><span>Promedios · ${prom ? prom.prom.toFixed(3).replace(".", ",") : "-"}</span></div>
       <div class="stat"><div class="form">${form || "-"}</div><span>Últimos 5</span></div>
@@ -534,8 +504,14 @@ function paintNav(lg, r) {
 
 // ---------- Dato del día ----------
 let factsCache = { n: -1, list: [] };
+function factEvents() {
+  const cur = lpEvents();
+  if (cur.some((e) => e.st === "post")) return cur;
+  const prev = lpSeason() - 1;
+  return [...S.events.values()].filter((e) => isLP(e) && evYear(e) === prev);
+}
 function facts() {
-  if (factsCache.n !== S.events.size || factsCache.stamp !== lastFixture) factsCache = { n: S.events.size, stamp: lastFixture, list: buildFacts(S.events.values()) };
+  if (factsCache.n !== S.events.size || factsCache.stamp !== lastFixture) factsCache = { n: S.events.size, stamp: lastFixture, list: buildFacts(factEvents()) };
   return factsCache.list;
 }
 // ---------- Noticias en el momento (servicio liga-noticias en Cloudflare) ----------
@@ -750,7 +726,7 @@ function zoneOfN(id) {
   for (const [z, rows] of Object.entries(S.standings.N || {})) if (rows.some((r) => r.id === id)) return z;
   return null;
 }
-function nEvents() { return [...S.events.values()].filter((e) => e.t === "N"); }
+function nEvents() { const y = nSeason(); return [...S.events.values()].filter((e) => e.t === "N" && evYear(e) === y); }
 function nRoundKey(e, idx) { return e.r === "reg" ? "F" + idx[e.id] : e.r; }
 function nLabel(k) { return k[0] === "F" ? "Fecha " + k.slice(1) : NROUND[k] || k; }
 
@@ -929,6 +905,7 @@ function nTeams() {
   return ids.sort((a, b) => teamName(a).localeCompare(teamName(b)));
 }
 function viewNClubes() {
+  if (nSeason() >= 2027) return `<div class="card"><h2>Clubes de la Primera Nacional ${nSeason()}<small>⭐ = favoritos</small></h2><div class="clubs">${nTeams().map((id) => clubCard(id)).join("")}</div></div>`;
   const asc = ascendidos();
   const bajan = Object.values(S.standings.N || {}).flatMap((rows) => rows.slice(-2).map((r) => r.id)); // últimos 2 de cada zona
   const ids = nTeams().filter((id) => !asc.includes(id) && !bajan.includes(id)).concat(DESCENDIDOS_2026).sort((a, b) => teamName(a).localeCompare(teamName(b)));

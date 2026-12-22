@@ -32,7 +32,7 @@ export function compactEvent(e, lg = "lp") {
   }
   const st = e.status || c.status || {};
   return {
-    id: String(e.id), d: e.date, t, r,
+    id: String(e.id), d: e.date, y: e.season?.year || null, t, r,
     st: st.type?.state || "pre", sn: st.type?.name || "", sd: st.type?.shortDetail || "",
     clk: st.displayClock || "", tbd: st.type?.shortDetail === "TBD",
     v: c.venue?.fullName || e.venue?.fullName || "",

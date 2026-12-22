@@ -1,5 +1,5 @@
 // Genera data/partidos.json (fixture completo del año) y data/noticias.json.
-// Lo corre GitHub Actions cada 30 minutos.
+// Lo corre GitHub Actions (programado cada 30 minutos).
 import { writeFile, mkdir, readFile } from "node:fs/promises";
 import { compactEvent } from "../js/compact.js";
 import { TEAMS } from "../js/teams.js";
@@ -17,8 +17,9 @@ async function getJSON(url) {
 async function partidos(base = ESPN, lg = "lp") {
   const events = new Map();
   // Por mes: respuestas más chicas y sin tope de cantidad.
-  for (let m = 1; m <= 12; m++) {
-    const key = `${year}${String(m).padStart(2, "0")}`;
+  // Año actual + el siguiente: así el fixture de la temporada nueva entra apenas se sortea.
+  for (const y of [Number(year), Number(year) + 1]) for (let m = 1; m <= 12; m++) {
+    const key = `${y}${String(m).padStart(2, "0")}`;
     try {
       const d = await getJSON(`${base}?dates=${key}&limit=500`);
       for (const e of d.events || []) events.set(String(e.id), compactEvent(e, lg));
