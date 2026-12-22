@@ -1,8 +1,8 @@
-import { TEAMS, NAMES, logo, teamName, SEASON } from "./teams.js?v=31";
-import { compactEvent } from "./compact.js?v=31";
-import { confetti, fiestaSound } from "./fiesta.js?v=31";
-import { buildFacts } from "./datos.js?v=31";
-import { computeTables } from "./tables.js?v=31";
+import { TEAMS, NAMES, logo, teamName, SEASON } from "./teams.js?v=32";
+import { compactEvent } from "./compact.js?v=32";
+import { confetti, fiestaSound } from "./fiesta.js?v=32";
+import { buildFacts } from "./datos.js?v=32";
+import { computeTables } from "./tables.js?v=32";
 
 // ---------- Configuración ----------
 const REPO_RAW = "https://raw.githubusercontent.com/rda7777/liga-profesional/main/data/";
@@ -432,6 +432,12 @@ function newsList(items, withClub) {
     <div class="nt">${esc(n.title)}</div><div class="nm">${withClub && n.club ? img(n.club) : ""}${esc(n.source || "")} · ${ago(n.date)}</div></a>`).join("")}</div>`;
 }
 
+// Etiqueta de torneo de un partido (con el año si no es la temporada vigente)
+function evTag(e) {
+  if (e.t === "N") return (e.r === "reg" ? "Primera Nacional" : NROUND[e.r]) + (evYear(e) !== nSeason() ? " " + evYear(e) : "");
+  const yr = evYear(e) !== lpSeason() ? " " + evYear(e) : "";
+  return e.r === "reg" ? TORNEO[e.t] + yr : TORNEO[e.t] + yr + " · " + ROUND_NAME[e.r];
+}
 function viewClub(id) {
   const T = TEAMS[id];
   if (!T) return `<p class="empty">Club no encontrado.</p>`;
@@ -457,13 +463,13 @@ function viewClub(id) {
     <div class="stats">
       <div class="stat"><b>${zpos || "-"}°</b><span>${zl}${TORNEO[tz]}</span></div>
       <div class="stat${rel.byAnual === id ? " bad" : ""}"><b>${apos || "-"}°</b><span>Tabla anual · ${an[apos - 1]?.pts ?? "-"} pts</span></div>
-      <div class="stat${rel.byProm === id ? " bad" : ""}"><b>${ppos || "-"}°</b><span>Promedios · ${prom ? prom.prom.toFixed(3).replace(".", ",") : "-"}</span></div>
+      <div class="stat${rel.byProm === id ? " bad" : ""}"><b>${prom?.pj ? ppos + "°" : "-"}</b><span>Promedios · ${prom?.pj ? prom.prom.toFixed(3).replace(".", ",") : "-"}</span></div>
       <div class="stat"><div class="form">${form || "-"}</div><span>Últimos 5</span></div>
     </div></div>
     <div class="grid2">
       <div>
-        ${upcoming.length ? `<div class="card"><h2>Próximos / en juego</h2>${matchesByDay(upcoming, (e) => e.r === "reg" ? TORNEO[e.t] : TORNEO[e.t] + " · " + ROUND_NAME[e.r])}</div>` : ""}
-        <div class="card"><h2>Últimos resultados</h2>${matchesByDay(recent, (e) => e.r === "reg" ? TORNEO[e.t] : TORNEO[e.t] + " · " + ROUND_NAME[e.r])}</div>
+        ${upcoming.length ? `<div class="card"><h2>Próximos / en juego</h2>${matchesByDay(upcoming, evTag)}</div>` : ""}
+        <div class="card"><h2>Últimos resultados</h2>${matchesByDay(recent, evTag)}</div>
       </div>
       <div class="card"><h2>Noticias de ${esc(T.short)}<small>${liveNews[id]?.items?.length ? "al momento" : S.news ? "act. " + ago(S.news.updated) : ""}</small></h2>${(fetchClubNews(id), clubNews(id).length || S.news) ? newsList(clubNews(id)) : `<p class="loading">Cargando…</p>`}</div>
     </div>`;
@@ -582,7 +588,7 @@ function favCard(id) {
 function liveBlock() {
   const live = liveEvents();
   if (!live.length) return "";
-  const tag = (e) => e.t === "N" ? (e.r === "reg" ? "Nacional" : NROUND[e.r]) : (e.r === "reg" ? TORNEO[e.t] : TORNEO[e.t] + " · " + ROUND_NAME[e.r]);
+  const tag = evTag;
   const order = { lp: 0, pn: 1 };
   live.sort((a, b) => (a.t === "N") - (b.t === "N") || a.d.localeCompare(b.d));
   return `<div class="card livecard"><h2><span><span class="ldot"></span>En vivo ahora</span><small>${live.length} partido${live.length > 1 ? "s" : ""}</small></h2>${live.map((e) => matchRow(e, { tag: tag(e) })).join("")}</div>`;
