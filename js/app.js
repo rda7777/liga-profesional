@@ -1,8 +1,8 @@
-import { TEAMS, NAMES, logo, teamName, SEASON } from "./teams.js?v=32";
-import { compactEvent } from "./compact.js?v=32";
-import { confetti, fiestaSound } from "./fiesta.js?v=32";
-import { buildFacts } from "./datos.js?v=32";
-import { computeTables } from "./tables.js?v=32";
+import { TEAMS, NAMES, logo, teamName, SEASON } from "./teams.js?v=33";
+import { compactEvent } from "./compact.js?v=33";
+import { confetti, fiestaSound } from "./fiesta.js?v=33";
+import { buildFacts } from "./datos.js?v=33";
+import { computeTables } from "./tables.js?v=33";
 
 // ---------- Configuración ----------
 const REPO_RAW = "https://raw.githubusercontent.com/rda7777/liga-profesional/main/data/";
@@ -152,7 +152,7 @@ async function loadStandings() {
 }
 async function loadStandingsN() {
   try {
-    const d = await getJSON(ESPN_ST2);
+    const d = await getJSON(`${ESPN_ST2}?season=${nSeason() || SEASON}`);
     const zones = {};
     for (const c of d.children || []) {
       const z = (c.name || "").slice(-1);
@@ -198,7 +198,7 @@ function zoneOf(id) {
 }
 
 function roundsInfo(t) {
-  const reg = lpEvents().filter((e) => e.t === t && e.r === "reg").sort((a, b) => a.d.localeCompare(b.d));
+  const reg = (t === "N" ? nEvents() : lpEvents()).filter((e) => e.t === t && e.r === "reg").sort((a, b) => a.d.localeCompare(b.d));
   const idx = {}, count = {};
   for (const e of reg) for (const id of [e.h[0], e.a[0]]) { count[id] = (count[id] || 0) + 1; }
   const seen = {};

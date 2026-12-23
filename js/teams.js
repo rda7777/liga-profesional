@@ -37,7 +37,12 @@ export const TEAMS = {
   "18260": { name: "Deportivo Madryn",        short: "Dep. Madryn",     base: [0, 0],    q: '"Deportivo Madryn"', col: ["#111111", "#ffffff"], kw: ["Deportivo Madryn", "Madryn", "Aurinegro"], neg: ["Guillermo Brown"] },
 };
 
-export const logo = (id) => `https://a.espncdn.com/i/teamlogos/soccer/500/${id}.png`;
+// Clubes sin escudo en ESPN: se usa el de FotMob
+const LOGO_EXTRA = {
+  "11927": "https://images.fotmob.com/image_resources/logo/teamlogo/213539.png", // Cipolletti
+  "18328": "https://images.fotmob.com/image_resources/logo/teamlogo/739766.png", // San Martín de Formosa
+};
+export const logo = (id) => LOGO_EXTRA[id] || `https://a.espncdn.com/i/teamlogos/soccer/500/${id}.png`;
 // Nombres de clubes que no están en TEAMS (Primera Nacional), se completan con los datos de ESPN
 export const NAMES = {
   // Descendidos en 2026 (ya no están en TEAMS)
