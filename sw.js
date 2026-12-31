@@ -1,5 +1,5 @@
 // Service worker: permite instalar la app y abrirla sin conexión con los últimos datos guardados.
-const VERSION = "v37";
+const VERSION = "v38";
 const SHELL = `shell-${VERSION}`, DATA = "data", LOGOS = "logos";
 const FILES = [
   "./", "./index.html", "./manifest.webmanifest",
@@ -23,7 +23,7 @@ const networkFirst = async (req, cacheName) => {
   const u = new URL(req.url);
   const key = req.mode === "navigate" ? "./index.html" : u.origin + u.pathname; // una sola copia por archivo
   try {
-    const r = await fetch(req, { cache: "no-cache" }); // siempre pregunta al servidor si hay versión nueva
+    const r = await fetch(req.mode === "navigate" ? req.url : req, { cache: "no-cache" }); // siempre pregunta al servidor si hay versión nueva
     if (r.ok) c.put(key, r.clone());
     return r;
   } catch {
