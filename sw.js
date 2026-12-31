@@ -1,5 +1,5 @@
 // Service worker: permite instalar la app y abrirla sin conexión con los últimos datos guardados.
-const VERSION = "v36";
+const VERSION = "v37";
 const SHELL = `shell-${VERSION}`, DATA = "data", LOGOS = "logos";
 const FILES = [
   "./", "./index.html", "./manifest.webmanifest",
@@ -9,7 +9,8 @@ const FILES = [
 ];
 
 self.addEventListener("install", (e) => {
-  e.waitUntil(caches.open(SHELL).then((c) => c.addAll(FILES)).then(() => self.skipWaiting()));
+  // cache: "reload" evita que el celular use copias viejas guardadas por el navegador (GitHub las guarda 10 min)
+  e.waitUntil(caches.open(SHELL).then((c) => c.addAll(FILES.map((f) => new Request(f, { cache: "reload" })))).then(() => self.skipWaiting()));
 });
 
 self.addEventListener("activate", (e) => {
@@ -22,7 +23,7 @@ const networkFirst = async (req, cacheName) => {
   const u = new URL(req.url);
   const key = req.mode === "navigate" ? "./index.html" : u.origin + u.pathname; // una sola copia por archivo
   try {
-    const r = await fetch(req);
+    const r = await fetch(req, { cache: "no-cache" }); // siempre pregunta al servidor si hay versión nueva
     if (r.ok) c.put(key, r.clone());
     return r;
   } catch {
