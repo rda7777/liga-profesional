@@ -42,6 +42,10 @@ const LOGO_EXTRA = {
   "11927": "https://images.fotmob.com/image_resources/logo/teamlogo/213539.png", // Cipolletti
   "18328": "https://images.fotmob.com/image_resources/logo/teamlogo/739766.png", // San Martín de Formosa
   "22531": "https://images.fotmob.com/image_resources/logo/teamlogo/1618060.png", // Kimberley (Mar del Plata)
+  "17748": "https://images.fotmob.com/image_resources/logo/teamlogo/568718.png", // Sol de América (Formosa)
+  "17749": "https://images.fotmob.com/image_resources/logo/teamlogo/278653.png", // Defensores de Belgrano (Villa Ramallo)
+  "131651": "https://images.fotmob.com/image_resources/logo/teamlogo/1723190.png", // Gimnasia y Esgrima (Chivilcoy)
+  "131652": "https://images.fotmob.com/image_resources/logo/teamlogo/1442519.png", // Atenas (Río Cuarto)
 };
 export const logo = (id) => LOGO_EXTRA[id] || `https://a.espncdn.com/i/teamlogos/soccer/500/${id}.png`;
 // Nombres de clubes que no están en TEAMS (Primera Nacional), se completan con los datos de ESPN
