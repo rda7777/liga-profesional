@@ -1,8 +1,8 @@
-import { TEAMS, NAMES, logo, teamName, SEASON } from "./teams.js?v=35";
-import { compactEvent } from "./compact.js?v=35";
-import { confetti, fiestaSound } from "./fiesta.js?v=35";
-import { buildFacts } from "./datos.js?v=35";
-import { computeTables } from "./tables.js?v=35";
+import { TEAMS, NAMES, logo, teamName, SEASON } from "./teams.js?v=36";
+import { compactEvent } from "./compact.js?v=36";
+import { confetti, fiestaSound } from "./fiesta.js?v=36";
+import { buildFacts } from "./datos.js?v=36";
+import { computeTables } from "./tables.js?v=36";
 
 // ---------- Configuración ----------
 const REPO_RAW = "https://raw.githubusercontent.com/rda7777/liga-profesional/main/data/";
@@ -1426,7 +1426,20 @@ function clearTrayNotifications() {
 // ---------- App instalable ----------
 const standalone = matchMedia("(display-mode: standalone)").matches || navigator.standalone;
 document.body.classList.toggle("app", !!standalone);
-if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch((e) => console.warn("sw", e));
+// Actualización automática: al volver a la app se busca una versión nueva y, si la hay, se recarga sola
+if ("serviceWorker" in navigator) {
+  const hadSW = !!navigator.serviceWorker.controller;
+  let reloading = false;
+  navigator.serviceWorker.addEventListener("controllerchange", () => {
+    if (!hadSW || reloading) return;
+    reloading = true; location.reload();
+  });
+  navigator.serviceWorker.register("sw.js").then((reg) => {
+    const check = () => reg.update().catch(() => {});
+    document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") check(); });
+    setInterval(check, 30 * 60000);
+  }).catch((e) => console.warn("sw", e));
+}
 let installEvt = null;
 window.addEventListener("beforeinstallprompt", (e) => {
   e.preventDefault(); installEvt = e;
