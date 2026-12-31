@@ -4,7 +4,7 @@
 // - El aviso push va sin contenido; el service worker de la app pide /goles para armar la notificación.
 // Requiere un namespace KV enlazado con el nombre KV.
 
-const LEAGUES = { lp: "arg.1", pn: "arg.2" };
+const LEAGUES = { lp: "arg.1", pn: "arg.2", ca: "arg.copa" };
 const SB = (lg) => `https://site.api.espn.com/apis/site/v2/sports/soccer/${lg}/scoreboard`;
 const SUBJECT = "https://rda7777.github.io/liga-profesional/";
 const cors = { "access-control-allow-origin": "*", "access-control-allow-methods": "GET,POST,OPTIONS", "access-control-allow-headers": "content-type", "content-type": "application/json; charset=utf-8" };

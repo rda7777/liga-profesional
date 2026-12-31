@@ -1,8 +1,8 @@
-import { TEAMS, NAMES, logo, teamName, SEASON } from "./teams.js?v=33";
-import { compactEvent } from "./compact.js?v=33";
-import { confetti, fiestaSound } from "./fiesta.js?v=33";
-import { buildFacts } from "./datos.js?v=33";
-import { computeTables } from "./tables.js?v=33";
+import { TEAMS, NAMES, logo, teamName, SEASON } from "./teams.js?v=34";
+import { compactEvent } from "./compact.js?v=34";
+import { confetti, fiestaSound } from "./fiesta.js?v=34";
+import { buildFacts } from "./datos.js?v=34";
+import { computeTables } from "./tables.js?v=34";
 
 // ---------- Configuración ----------
 const REPO_RAW = "https://raw.githubusercontent.com/rda7777/liga-profesional/main/data/";
@@ -13,6 +13,9 @@ const PUSH_API = "https://liga-goles.ricardoaufranc.workers.dev";
 const NEWS_API = "https://liga-noticias.ricardoaufranc.workers.dev/";
 const ESPN_SB2 = "https://site.api.espn.com/apis/site/v2/sports/soccer/arg.2/scoreboard";
 const ESPN_ST2 = "https://site.api.espn.com/apis/v2/sports/soccer/arg.2/standings";
+const ESPN_SB3 = "https://site.api.espn.com/apis/site/v2/sports/soccer/arg.copa/scoreboard";
+const SB_OF = { lp: ESPN_SB, pn: ESPN_SB2, ca: ESPN_SB3 };
+const lgOf = (e) => e.t === "N" ? "pn" : e.t === "CA" ? "ca" : "lp";
 const TZ = "America/Argentina/Buenos_Aires";
 const LIVE_MS = 12000, IDLE_MS = 60000, STANDINGS_MS = 5 * 60000, FIXTURE_MS = 15 * 60000;
 
@@ -103,7 +106,18 @@ async function loadFixture() {
     const res = await Promise.allSettled(months.map((m) => getJSON(`${ESPN_SB2}?dates=${m}&limit=500`)));
     res.forEach((r) => r.status === "fulfilled" && r.value.events?.forEach((e) => nac.events.push(compactEvent(e, "pn"))));
   }
-  for (const ev of [...data.events, ...nac.events]) {
+  let copa = null;
+  for (const base of ["data/", REPO_RAW]) {
+    try { copa = await getJSON(base + "copa.json?t=" + Date.now()); break; } catch {}
+  }
+  if (!copa) {
+    const year = new Date().getFullYear();
+    copa = { events: [] };
+    const months = [year, year + 1].flatMap((y) => Array.from({ length: 12 }, (_, i) => `${y}${String(i + 1).padStart(2, "0")}`));
+    const res = await Promise.allSettled(months.map((m) => getJSON(`${ESPN_SB3}?dates=${m}&limit=500`)));
+    res.forEach((r) => r.status === "fulfilled" && r.value.events?.forEach((e) => copa.events.push(compactEvent(e, "ca"))));
+  }
+  for (const ev of [...data.events, ...nac.events, ...copa.events]) {
     const cur = S.events.get(ev.id);
     // No pisar datos en vivo más nuevos con el fixture
     if (!cur || cur.st === "pre" || ev.st === "post") S.events.set(ev.id, ev);
@@ -118,7 +132,7 @@ async function refreshUpcoming(force = false) {
   upcomingBusy = true; lastUpcoming = Date.now();
   let added = false;
   try {
-    for (const [lg, base] of [["lp", ESPN_SB], ["pn", ESPN_SB2]]) {
+    for (const [lg, base] of Object.entries(SB_OF)) {
       const d0 = await getJSON(base).catch(() => null);
       if (!d0) continue;
       // Mes actual y el siguiente (así entra también el fixture de la temporada nueva apenas ESPN lo publica)
@@ -434,6 +448,7 @@ function newsList(items, withClub) {
 
 // Etiqueta de torneo de un partido (con el año si no es la temporada vigente)
 function evTag(e) {
+  if (e.t === "CA") return "Copa Argentina" + (evYear(e) !== cSeason() ? " " + evYear(e) : "") + " · " + cLabel(e.r);
   if (e.t === "N") return (e.r === "reg" ? "Primera Nacional" : NROUND[e.r]) + (evYear(e) !== nSeason() ? " " + evYear(e) : "");
   const yr = evYear(e) !== lpSeason() ? " " + evYear(e) : "";
   return e.r === "reg" ? TORNEO[e.t] + yr : TORNEO[e.t] + yr + " · " + ROUND_NAME[e.r];
@@ -494,11 +509,13 @@ function route() {
   const h = location.hash.replace(/^#\/?/, "");
   const [r, arg, arg2] = h.split("/");
   if (r === "nacional") return { lg: "pn", r: "n-" + (arg || "partidos"), arg: arg2 };
+  if (r === "copa") return { lg: "ca", r: "c-" + (arg || "partidos"), arg: arg2 };
   if (r === "club" && arg && !TEAMS[arg]) return { lg: "pn", r: "club", arg };
   return { lg: "lp", r: r || "partidos", arg };
 }
 const NAV = {
   lp: [["#/", "partidos", "Partidos"], ["#/posiciones", "posiciones", "Zonas"], ["#/anual", "anual", "Anual"], ["#/promedios", "promedios", "Promedios"], ["#/playoffs", "playoffs", "Playoffs"], ["#/clubes", "clubes", "Clubes"], ["#/noticias", "noticias", "Noticias"], ["#/tv", "tv", "📺 Pantalla grande"]],
+  ca: [["#/copa", "c-partidos", "Partidos"], ["#/copa/cuadro", "c-cuadro", "Cuadro"], ["#/copa/noticias", "c-noticias", "Noticias"], ["#/tv", "tv", "📺 Pantalla grande"]],
   pn: [["#/nacional", "n-partidos", "Partidos"], ["#/nacional/zonas", "n-zonas", "Zonas"], ["#/nacional/ascenso", "n-ascenso", "Ascenso"], ["#/nacional/clubes", "n-clubes", "Clubes"], ["#/nacional/noticias", "n-noticias", "Noticias"], ["#/tv", "tv", "📺 Pantalla grande"]],
 };
 function paintNav(lg, r) {
@@ -590,7 +607,8 @@ function liveBlock() {
   if (!live.length) return "";
   const tag = evTag;
   const order = { lp: 0, pn: 1 };
-  live.sort((a, b) => (a.t === "N") - (b.t === "N") || a.d.localeCompare(b.d));
+  const ord = { lp: 0, pn: 1, ca: 2 };
+  live.sort((a, b) => ord[lgOf(a)] - ord[lgOf(b)] || a.d.localeCompare(b.d));
   return `<div class="card livecard"><h2><span><span class="ldot"></span>En vivo ahora</span><small>${live.length} partido${live.length > 1 ? "s" : ""}</small></h2>${live.map((e) => matchRow(e, { tag: tag(e) })).join("")}</div>`;
 }
 
@@ -934,7 +952,7 @@ function viewClubN(id) {
   const rows = S.standings.N?.[z] || [];
   const pos = rows.findIndex((r) => r.id === id) + 1, row = rows[pos - 1];
   const evs = nEvents().filter((e) => e.h[0] === id || e.a[0] === id).sort((a, b) => a.d.localeCompare(b.d));
-  if (!evs.length && !row) return `<p class="empty">Club no encontrado.</p>`;
+  if (!evs.length && !row) return viewClubCopa(id);
   const played = evs.filter((e) => e.st === "post");
   const form = played.slice(-5).map((e) => {
     const me = e.h[0] === id ? e.h : e.a, op = e.h[0] === id ? e.a : e.h;
@@ -961,6 +979,83 @@ function viewClubN(id) {
     </div>`;
 }
 
+// ---------- Copa Argentina ----------
+const CROUND = { pre: "Fase preliminar", r64: "32avos de final", r32: "16avos de final", r16: "Octavos de final", qf: "Cuartos de final", sf: "Semifinales", f: "Final", x: "Otros" };
+const CORDER = ["pre", "r64", "r32", "r16", "qf", "sf", "f", "x"];
+const cLabel = (r) => CROUND[r] || r;
+const isCA = (e) => e.t === "CA";
+function cYears() { return [...new Set([...S.events.values()].filter(isCA).map(evYear))].sort((a, b) => b - a); }
+// Edición vigente: la más nueva con partidos; se puede elegir otra
+function cSeason() { const ys = cYears(); return S.sel.cYear && ys.includes(S.sel.cYear) ? S.sel.cYear : (ys[0] || new Date().getFullYear()); }
+const cEvents = () => { const y = cSeason(); return [...S.events.values()].filter((e) => isCA(e) && evYear(e) === y); };
+const cWinner = (e) => e.st !== "post" ? null : e.h[3] ? e.h : e.a[3] ? e.a : (e.h[2] != null && e.a[2] != null ? (e.h[2] > e.a[2] ? e.h : e.a) : null);
+function cYearSeg() {
+  const ys = cYears();
+  return ys.length > 1 ? `<div class="seg">${ys.map((y) => `<button data-cyear="${y}" class="${y === cSeason() ? "act" : ""}">Copa ${y}</button>`).join("")}</div>` : "";
+}
+function cChampion(evs) {
+  const fin = evs.find((e) => e.r === "f" && e.st === "post");
+  const w = fin && cWinner(fin);
+  return w ? `<div class="champ">${img(w[0])}🏆 <b>${esc(nameOf(w))}</b> campeón de la Copa Argentina ${cSeason()}</div>` : "";
+}
+function viewCPartidos() {
+  const evs = cEvents();
+  if (!evs.length) return `${cYearSeg()}<div class="card"><h2>Copa Argentina</h2><p class="empty">${S.events.size ? "Todavía no hay partidos de la Copa Argentina publicados." : "Cargando…"}</p></div>`;
+  const keys = [...new Set(evs.map((e) => e.r))].sort((a, b) => CORDER.indexOf(a) - CORDER.indexOf(b));
+  let round = S.sel.cRound && keys.includes(S.sel.cRound) ? S.sel.cRound : null;
+  if (!round) {
+    const sorted = [...evs].sort((a, b) => a.d.localeCompare(b.d));
+    const pick = sorted.find((e) => e.st === "in") || sorted.find((e) => e.st === "pre" && e.sn !== "STATUS_POSTPONED") || sorted.at(-1);
+    round = pick ? pick.r : keys[0];
+  }
+  const liveR = new Set(evs.filter((e) => e.st === "in").map((e) => e.r));
+  const list = evs.filter((e) => e.r === round).sort((a, b) => a.d.localeCompare(b.d) || nameOf(a.h).localeCompare(nameOf(b.h)));
+  const done = list.filter((e) => e.st === "post").length;
+  return `${liveBlock()}${cYearSeg()}${cChampion(evs)}<div class="chips">${keys.map((k) => `<button class="chip${k === round ? " act" : ""}${liveR.has(k) ? " live" : ""}" data-cround="${k}">${cLabel(k)}</button>`).join("")}</div>
+    <div class="card"><h2>Copa Argentina ${cSeason()} · ${cLabel(round)}<small>${done}/${list.length} jugados · partido único</small></h2>${matchesByDay(list, () => "")}</div>`;
+}
+function cBracketMatch(e) {
+  if (!e) return `<div class="bm"><div class="bt">A definir</div><div class="bt">A definir</div></div>`;
+  const w = cWinner(e);
+  const row = (s) => `<div class="bt${w && w[0] === s[0] ? " w" : ""}">${img(s[0])}<span>${esc(nameOf(s))}</span><b>${e.st === "pre" ? "" : (s[1] ?? 0)}${s[2] != null ? ` (${s[2]})` : ""}</b></div>`;
+  return `<a class="bm ${e.st}" href="#/copa" data-goto="${e.id}">${row(e.h)}${row(e.a)}<div class="bi">${statusLabel(e)}${e.st === "pre" && !e.tbd ? " · " + fShort.format(new Date(e.d)) : ""}${e.v ? " · " + esc(e.v) : ""}</div></a>`;
+}
+function viewCCuadro() {
+  const evs = cEvents().sort((a, b) => a.d.localeCompare(b.d) || a.id.localeCompare(b.id));
+  const need = { r16: 8, qf: 4, sf: 2, f: 1 };
+  // Cuadro desde octavos; las rondas anteriores (32avos y 16avos) se ven en Partidos
+  const cols = ["r16", "qf", "sf", "f"].map((r) => {
+    const list = evs.filter((e) => e.r === r);
+    return `<div class="bcol"><h3>${cLabel(r).replace(" de final", "")}</h3>${Array.from({ length: need[r] }, (_, i) => cBracketMatch(list[i])).join("")}</div>`;
+  }).join("");
+  // Camino de cada equipo que sigue en carrera
+  const early = ["r64", "r32"].map((r) => {
+    const list = evs.filter((e) => e.r === r);
+    if (!list.length) return "";
+    const pas = list.filter((e) => cWinner(e)).length;
+    return `<div class="stat"><b>${pas}/${list.length}</b><span>${cLabel(r)} jugados</span></div>`;
+  }).join("");
+  const started = evs.some((e) => ["r16", "qf", "sf", "f"].includes(e.r));
+  return `${cYearSeg()}<div class="card"><h2>Cuadro · Copa Argentina ${cSeason()}<small>Partido único · penales si empatan</small></h2>
+    ${cChampion(evs)}
+    ${early ? `<div class="stats">${early}</div>` : ""}
+    ${started ? `<div class="bracket">${cols}</div>` : `<p class="empty">El cuadro desde octavos aparece cuando se definan los cruces. Las rondas anteriores están en <a href="#/copa">Partidos</a>.</p>`}</div>`;
+}
+function viewCNoticias() {
+  if (!S.news) return `<p class="loading">Cargando noticias…</p>`;
+  const items = [...(S.news.copa || [])].sort((a, b) => b.date.localeCompare(a.date));
+  return `<div class="card"><h2>Noticias de la Copa Argentina<small>act. ${ago(S.news.updated)}</small></h2>${items.length ? newsList(items) : `<p class="empty">Las noticias de la Copa aparecen en la próxima actualización automática (cada 30 minutos).</p>`}</div>`;
+}
+// Clubes que no están en Primera ni en la Nacional (Federal A, B Metro, etc.): sólo sus partidos de Copa
+function viewClubCopa(id) {
+  const evs = [...S.events.values()].filter((e) => isCA(e) && (e.h[0] === id || e.a[0] === id)).sort((a, b) => a.d.localeCompare(b.d));
+  if (!evs.length) return `<p class="empty">Club no encontrado.</p>`;
+  const side = evs[0].h[0] === id ? evs[0].h : evs[0].a;
+  return `<div class="card"><div class="chead">${img(id)}<div><h1>${esc(nameOf(side))}</h1><div style="color:var(--muted);font-size:13px">Copa Argentina</div></div>
+      <button class="star${favs.has(id) ? " on" : ""}" data-fav="${id}">${favs.has(id) ? "★ Favorito" : "☆ Seguir"}</button></div></div>
+    <div class="card"><h2>Partidos en la Copa Argentina</h2>${matchesByDay(evs, evTag)}</div>`;
+}
+
 function render(keepScroll = true) {
   const y = window.scrollY;
   const { r, arg, lg } = route();
@@ -969,7 +1064,8 @@ function render(keepScroll = true) {
   const v = $("#view");
   if (!S.ready) { v.innerHTML = `<p class="loading">Cargando…</p>`; return; }
   const views = { partidos: viewPartidos, posiciones: viewPosiciones, anual: viewAnual, promedios: viewPromedios, playoffs: viewPlayoffs, clubes: viewClubes, noticias: viewNoticias, tv: viewTV, 
-    "n-partidos": viewNPartidos, "n-zonas": viewNZonas, "n-ascenso": viewNAscenso, "n-clubes": viewNClubes, "n-noticias": viewNNoticias };
+    "n-partidos": viewNPartidos, "n-zonas": viewNZonas, "n-ascenso": viewNAscenso, "n-clubes": viewNClubes, "n-noticias": viewNNoticias,
+    "c-partidos": viewCPartidos, "c-cuadro": viewCCuadro, "c-noticias": viewCNoticias };
   document.body.classList.toggle("tv", r === "tv");
   keepAwake(r === "tv");
   if (r === "simulador" && document.activeElement?.dataset?.sim) return; // no pisar lo que se está escribiendo
@@ -986,9 +1082,11 @@ function renderLiveStrip() {
 }
 
 document.addEventListener("click", (ev) => {
-  const t = ev.target.closest("[data-promt],[data-mbell],[data-nround],[data-torneo],[data-round],[data-ttabla],[data-tplay],[data-fav],[data-goto],[data-nextfact],[data-fs],[data-simt],[data-simr],[data-simtab],[data-simreset],[data-simclear],.match");
+  const t = ev.target.closest("[data-cround],[data-cyear],[data-promt],[data-mbell],[data-nround],[data-torneo],[data-round],[data-ttabla],[data-tplay],[data-fav],[data-goto],[data-nextfact],[data-fs],[data-simt],[data-simr],[data-simtab],[data-simreset],[data-simclear],.match");
   if (!t) return;
   if (t.dataset.nround) { S.sel.nRound = t.dataset.nround; render(); return; }
+  if (t.dataset.cround) { S.sel.cRound = t.dataset.cround; render(); return; }
+  if (t.dataset.cyear) { S.sel.cYear = +t.dataset.cyear; S.sel.cRound = null; render(); return; }
   if (t.dataset.mbell) { toggleMatchBell(t.dataset.mbell); return; }
   if (t.dataset.promt) { S.sel.promT = t.dataset.promt; render(); return; }
   if (t.dataset.nextfact !== undefined) { S.sel.fact++; render(); }
@@ -1012,7 +1110,13 @@ document.addEventListener("click", (ev) => {
   } else if (t.dataset.goto) {
     ev.preventDefault();
     const e = S.events.get(t.dataset.goto);
-    if (e && e.t === "N") {
+    if (e && e.t === "CA") {
+      S.sel.cYear = evYear(e); S.sel.cRound = e.r;
+      S.open.add(e.id);
+      location.hash = "#/copa";
+      render(false);
+      document.querySelector(`.match[data-id="${e.id}"]`)?.scrollIntoView({ block: "center" });
+    } else if (e && e.t === "N") {
       const idx = roundsInfo("N");
       S.sel.nRound = e.r === "reg" ? "F" + idx[e.id] : e.r;
       S.open.add(e.id);
@@ -1214,7 +1318,7 @@ function activeKeys() {
   const now = Date.now(), keys = new Set();
   for (const e of S.events.values()) {
     const t = new Date(e.d).getTime();
-    if (e.st === "in" || (e.st === "pre" && !e.tbd && t - now < 15 * 60000 && now - t < 4 * 3600000)) keys.add((e.t === "N" ? "pn|" : "lp|") + espnKey(e.d));
+    if (e.st === "in" || (e.st === "pre" && !e.tbd && t - now < 15 * 60000 && now - t < 4 * 3600000)) keys.add(lgOf(e) + "|" + espnKey(e.d));
   }
   return keys;
 }
@@ -1222,7 +1326,7 @@ function activeKeys() {
 async function poll() {
   clearTimeout(pollTimer);
   const keys = activeKeys();
-  const urls = [["lp", ESPN_SB], ["pn", ESPN_SB2], ...[...keys].map((k) => { const [lg, d] = k.split("|"); return [lg, `${lg === "pn" ? ESPN_SB2 : ESPN_SB}?dates=${d}`]; })];
+  const urls = [...Object.entries(SB_OF), ...[...keys].map((k) => { const [lg, d] = k.split("|"); return [lg, `${SB_OF[lg]}?dates=${d}`]; })];
   let changed = false, finished = false, playoffDone = false;
   const res = await Promise.allSettled(urls.map(([lg, u]) => getJSON(u).then((j) => ({ lg, j }))));
   for (const r of res) {

@@ -7,11 +7,27 @@ const ROUND = {
 // Primera Nacional (arg.2): fase regular, Reducido y final por el primer ascenso
 const ROUND_PN = [["championship-final", "fa"], ["first-round", "p1"], ["quarterfinals", "qf"], ["semifinals", "sf"], ["finals", "f"]];
 
+// Copa Argentina (arg.copa): eliminación directa a partido único
+export function copaRound(slug) {
+  const s = String(slug || "").toLowerCase();
+  if (/round-of-64|64/.test(s)) return "r64";
+  if (/round-of-32|32/.test(s)) return "r32";
+  if (/round-of-16|16|octav/.test(s)) return "r16";
+  if (/quarter|cuart/.test(s)) return "qf";
+  if (/semi/.test(s)) return "sf";
+  if (/final/.test(s)) return "f";
+  if (/prelim|first-round|qualif/.test(s)) return "pre";
+  return "x";
+}
+
 export function compactEvent(e, lg = "lp") {
   const c = e.competitions?.[0] || {};
   const slug = e.season?.slug || "";
   let t, r = "reg";
-  if (lg === "pn") {
+  if (lg === "ca") {
+    t = "CA";
+    r = copaRound(slug);
+  } else if (lg === "pn") {
     t = "N";
     for (const [k, v] of ROUND_PN) if (slug.endsWith(k)) { r = v; break; }
   } else {

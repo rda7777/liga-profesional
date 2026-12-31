@@ -94,6 +94,8 @@ async function noticias(prev, pn = {}) {
   }
   try { out.nacional = await rss('"Primera Nacional" fútbol', 20); }
   catch (e) { out.nacional = prev?.nacional || []; }
+  try { out.copa = await rss('"Copa Argentina" fútbol', 20, 14); }
+  catch (e) { out.copa = prev?.copa || []; }
   for (const [id, name] of Object.entries(pn)) {
     // "Colón (Santa Fe)" -> "Colón" "Santa Fe" fútbol argentino (evita homónimos de otros países)
     const m = name.match(/^(.*?)\s*\((.*?)\)\s*$/);
@@ -166,6 +168,13 @@ try {
   console.log("nacional:", pn.events.length);
   pnClubs = await clubesNacional();
 } catch (e) { console.error("nacional", e.message); }
+
+// Copa Argentina
+try {
+  const ca = await partidos("https://site.api.espn.com/apis/site/v2/sports/soccer/arg.copa/scoreboard", "ca");
+  await writeFile("data/copa.json", JSON.stringify(ca));
+  console.log("copa:", ca.events.length);
+} catch (e) { console.error("copa", e.message); }
 
 let prev = null;
 try { prev = JSON.parse(await readFile("data/noticias.json", "utf8")); } catch {}
