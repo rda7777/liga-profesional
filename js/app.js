@@ -1,8 +1,8 @@
-import { TEAMS, NAMES, logo, teamName, SEASON } from "./teams.js?v=39";
-import { compactEvent } from "./compact.js?v=39";
-import { confetti, fiestaSound } from "./fiesta.js?v=39";
-import { buildFacts } from "./datos.js?v=39";
-import { computeTables } from "./tables.js?v=39";
+import { TEAMS, NAMES, logo, teamName, SEASON } from "./teams.js?v=40";
+import { compactEvent } from "./compact.js?v=40";
+import { confetti, fiestaSound } from "./fiesta.js?v=40";
+import { buildFacts } from "./datos.js?v=40";
+import { computeTables } from "./tables.js?v=40";
 
 // ---------- Configuración ----------
 const REPO_RAW = "https://raw.githubusercontent.com/rda7777/liga-profesional/main/data/";
@@ -1430,7 +1430,8 @@ document.body.classList.toggle("app", !!standalone);
 document.getElementById("actualizar")?.addEventListener("click", async (ev) => {
   ev.target.textContent = "⏳ Actualizando…";
   try {
-    for (const r of (await navigator.serviceWorker?.getRegistrations?.()) || []) await r.unregister();
+    // Sin desregistrar el service worker, para no perder los avisos de gol
+    for (const r of (await navigator.serviceWorker?.getRegistrations?.()) || []) await r.update().catch(() => {});
     for (const k of (await caches?.keys?.()) || []) await caches.delete(k);
   } catch {}
   location.replace(location.pathname + "?r=" + Date.now() + location.hash);
