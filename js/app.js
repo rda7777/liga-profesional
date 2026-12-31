@@ -1,8 +1,8 @@
-import { TEAMS, NAMES, logo, teamName, SEASON } from "./teams.js?v=38";
-import { compactEvent } from "./compact.js?v=38";
-import { confetti, fiestaSound } from "./fiesta.js?v=38";
-import { buildFacts } from "./datos.js?v=38";
-import { computeTables } from "./tables.js?v=38";
+import { TEAMS, NAMES, logo, teamName, SEASON } from "./teams.js?v=39";
+import { compactEvent } from "./compact.js?v=39";
+import { confetti, fiestaSound } from "./fiesta.js?v=39";
+import { buildFacts } from "./datos.js?v=39";
+import { computeTables } from "./tables.js?v=39";
 
 // ---------- Configuración ----------
 const REPO_RAW = "https://raw.githubusercontent.com/rda7777/liga-profesional/main/data/";
@@ -1426,6 +1426,15 @@ function clearTrayNotifications() {
 // ---------- App instalable ----------
 const standalone = matchMedia("(display-mode: standalone)").matches || navigator.standalone;
 document.body.classList.toggle("app", !!standalone);
+// Botón "Actualizar app": borra las copias guardadas y vuelve a cargar todo desde el servidor
+document.getElementById("actualizar")?.addEventListener("click", async (ev) => {
+  ev.target.textContent = "⏳ Actualizando…";
+  try {
+    for (const r of (await navigator.serviceWorker?.getRegistrations?.()) || []) await r.unregister();
+    for (const k of (await caches?.keys?.()) || []) await caches.delete(k);
+  } catch {}
+  location.replace(location.pathname + "?r=" + Date.now() + location.hash);
+});
 // Actualización automática: al volver a la app se busca una versión nueva y, si la hay, se recarga sola
 if ("serviceWorker" in navigator) {
   const hadSW = !!navigator.serviceWorker.controller;
