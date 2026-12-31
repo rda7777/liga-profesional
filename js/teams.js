@@ -41,6 +41,7 @@ export const TEAMS = {
 const LOGO_EXTRA = {
   "11927": "https://images.fotmob.com/image_resources/logo/teamlogo/213539.png", // Cipolletti
   "18328": "https://images.fotmob.com/image_resources/logo/teamlogo/739766.png", // San Martín de Formosa
+  "22531": "https://images.fotmob.com/image_resources/logo/teamlogo/1618060.png", // Kimberley (Mar del Plata)
 };
 export const logo = (id) => LOGO_EXTRA[id] || `https://a.espncdn.com/i/teamlogos/soccer/500/${id}.png`;
 // Nombres de clubes que no están en TEAMS (Primera Nacional), se completan con los datos de ESPN
