@@ -299,3 +299,33 @@ body.app .top { padding-top: env(safe-area-inset-top); }
 
 .clubnew { background: #fff; border: 1px dashed var(--accent); border-radius: 10px; padding: 12px 6px; text-align: center; font-size: 13px; font-weight: 600; }
 .clubnew .noesc { display: block; font-size: 30px; line-height: 46px; margin-bottom: 6px; }
+
+/* ---------- Cuadro de la Copa Argentina (estilo Promiedos) ---------- */
+.cb-card { overflow: hidden; }
+.cb-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; padding: 4px 0 14px; }
+.cb { display: flex; min-width: max-content; padding: 0 10px; }
+.cb-col { display: flex; flex-direction: column; width: 178px; flex: none; }
+.cb-col h3 { position: sticky; top: 0; z-index: 2; margin: 0 0 6px; padding: 8px 4px; font-size: 12px; text-transform: uppercase; letter-spacing: .02em; text-align: center; color: #fff; background: var(--head); border-radius: 6px; margin-right: 22px; }
+.cb-body { display: flex; flex-direction: column; flex: 1; }
+.cb-pair { display: flex; flex-direction: column; flex: 1; position: relative; }
+.cb-slot { flex: 1; display: flex; align-items: center; position: relative; padding: 4px 22px 4px 0; }
+.cb-col.in .cb-slot { padding-left: 0; }
+/* líneas: salida a la derecha de cada partido y unión vertical de cada par */
+.cb-slot::after { content: ""; position: absolute; right: 11px; top: 50%; width: 11px; border-top: 2px solid #c3cad0; }
+.cb-pair:not(.solo)::after { content: ""; position: absolute; right: 9px; top: 25%; height: 50%; border-right: 2px solid #c3cad0; }
+.cb-pair.solo .cb-slot::after { display: none; }
+.cb-col.in .cb-slot::before { content: ""; position: absolute; left: -11px; top: 50%; width: 11px; border-top: 2px solid #c3cad0; }
+.cb-col:first-child .cb-slot { min-height: 74px; }
+.cb-m { display: block; width: 100%; border: 1px solid var(--line, #d9dde0); border-radius: 8px; background: #fff; overflow: hidden; text-decoration: none; color: inherit; font-size: 12.5px; box-shadow: 0 1px 2px #0000000d; }
+.cb-m:hover { border-color: var(--head); }
+.cb-m.in { border-color: var(--live, #e0001b); box-shadow: 0 0 0 2px #e0001b33; }
+.cb-t { display: flex; align-items: center; gap: 6px; padding: 5px 7px; min-height: 28px; }
+.cb-t + .cb-t { border-top: 1px solid var(--line, #eceff1); }
+.cb-t img { width: 17px; height: 17px; flex: none; }
+.cb-t span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cb-t b { margin-left: auto; font-variant-numeric: tabular-nums; }
+.cb-t b small { font-weight: 600; color: var(--muted); margin-left: 2px; }
+.cb-t.w { font-weight: 700; background: #effaf4; }
+.cb-t.l { color: var(--muted); }
+.cb-m.tbd { background: var(--zebra, #f6f7f8); color: var(--muted); border-style: dashed; }
+.cb-ball { width: 17px; text-align: center; font-size: 12px; opacity: .55; flex: none; }

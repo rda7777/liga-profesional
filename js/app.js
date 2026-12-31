@@ -1,8 +1,8 @@
-import { TEAMS, NAMES, logo, teamName, SEASON } from "./teams.js?v=34";
-import { compactEvent } from "./compact.js?v=34";
-import { confetti, fiestaSound } from "./fiesta.js?v=34";
-import { buildFacts } from "./datos.js?v=34";
-import { computeTables } from "./tables.js?v=34";
+import { TEAMS, NAMES, logo, teamName, SEASON } from "./teams.js?v=35";
+import { compactEvent } from "./compact.js?v=35";
+import { confetti, fiestaSound } from "./fiesta.js?v=35";
+import { buildFacts } from "./datos.js?v=35";
+import { computeTables } from "./tables.js?v=35";
 
 // ---------- Configuración ----------
 const REPO_RAW = "https://raw.githubusercontent.com/rda7777/liga-profesional/main/data/";
@@ -106,6 +106,7 @@ async function loadFixture() {
     const res = await Promise.allSettled(months.map((m) => getJSON(`${ESPN_SB2}?dates=${m}&limit=500`)));
     res.forEach((r) => r.status === "fulfilled" && r.value.events?.forEach((e) => nac.events.push(compactEvent(e, "pn"))));
   }
+  try { S.cuadro = await getJSON("data/cuadro.json?t=" + Date.now()); } catch { try { S.cuadro = await getJSON(REPO_RAW + "cuadro.json?t=" + Date.now()); } catch {} }
   let copa = null;
   for (const base of ["data/", REPO_RAW]) {
     try { copa = await getJSON(base + "copa.json?t=" + Date.now()); break; } catch {}
@@ -1014,32 +1015,76 @@ function viewCPartidos() {
   return `${liveBlock()}${cYearSeg()}${cChampion(evs)}<div class="chips">${keys.map((k) => `<button class="chip${k === round ? " act" : ""}${liveR.has(k) ? " live" : ""}" data-cround="${k}">${cLabel(k)}</button>`).join("")}</div>
     <div class="card"><h2>Copa Argentina ${cSeason()} · ${cLabel(round)}<small>${done}/${list.length} jugados · partido único</small></h2>${matchesByDay(list, () => "")}</div>`;
 }
-function cBracketMatch(e) {
-  if (!e) return `<div class="bm"><div class="bt">A definir</div><div class="bt">A definir</div></div>`;
+// ---------- Cuadro completo estilo Promiedos (32avos → final) ----------
+const BR_ROUNDS = ["r64", "r32", "r16", "qf", "sf", "f"];
+const BR_TITLE = { r64: "32avos de final", r32: "16avos de final", r16: "Octavos de final", qf: "Cuartos de final", sf: "Semifinales", f: "Final" };
+const teamsOf = (e) => e ? [e.h[0], e.a[0]] : [];
+// Devuelve, para cada ronda, la lista de partidos ubicados en su lugar del cuadro (null = a confirmar)
+function buildBracket(evs, draw) {
+  const by = Object.fromEntries(BR_ROUNDS.map((r) => [r, evs.filter((e) => e.r === r).sort((a, b) => a.d.localeCompare(b.d) || a.id.localeCompare(b.id))]));
+  const size = (k) => 2 ** (BR_ROUNDS.length - 1 - k);
+  const slots = BR_ROUNDS.map((r, k) => Array(size(k)).fill(null));
+  const fillRest = (k) => { // partidos que no se pudieron ubicar: a los huecos libres, por fecha
+    const placed = new Set(slots[k].filter(Boolean).map((e) => e.id));
+    const rest = by[BR_ROUNDS[k]].filter((e) => !placed.has(e.id));
+    for (let i = 0; i < slots[k].length && rest.length; i++) if (!slots[k][i]) slots[k][i] = rest.shift();
+  };
+  if (draw?.length) {
+    // Orden oficial de los 32avos, y de ahí para arriba se ubica cada partido por los clubes que vienen de abajo
+    slots[0] = draw.map((id) => by.r64.find((e) => teamsOf(e).includes(id)) || null);
+    fillRest(0);
+    const part = [slots[0].map(teamsOf)];
+    for (let k = 1; k < BR_ROUNDS.length; k++) {
+      part[k] = [];
+      for (let j = 0; j < slots[k].length; j++) {
+        const pool = [...part[k - 1][2 * j], ...part[k - 1][2 * j + 1]];
+        slots[k][j] = by[BR_ROUNDS[k]].find((e) => teamsOf(e).some((t) => pool.includes(t))) || null;
+        part[k][j] = slots[k][j] ? teamsOf(slots[k][j]) : pool;
+      }
+      fillRest(k);
+    }
+    return slots;
+  }
+  // Sin orden oficial: se arma de arriba hacia abajo desde la ronda más avanzada que se jugó
+  let top = BR_ROUNDS.length - 1;
+  while (top > 0 && !by[BR_ROUNDS[top]].length) top--;
+  by[BR_ROUNDS[top]].slice(0, size(top)).forEach((e, i) => { slots[top][i] = e; });
+  for (let k = top - 1; k >= 0; k--) {
+    const used = new Set();
+    for (let j = 0; j < slots[k + 1].length; j++) {
+      const p = slots[k + 1][j];
+      if (!p) continue;
+      p.h && [p.h[0], p.a[0]].forEach((t, side) => {
+        const c = by[BR_ROUNDS[k]].find((e) => !used.has(e.id) && teamsOf(e).includes(t));
+        if (c) { slots[k][2 * j + side] = c; used.add(c.id); }
+      });
+    }
+    fillRest(k);
+  }
+  return slots;
+}
+function cbMatch(e) {
+  if (!e) return `<div class="cb-m tbd"><div class="cb-t"><span class="cb-ball">⚽</span><span>A confirmar</span></div><div class="cb-t"><span class="cb-ball">⚽</span><span>A confirmar</span></div></div>`;
   const w = cWinner(e);
-  const row = (s) => `<div class="bt${w && w[0] === s[0] ? " w" : ""}">${img(s[0])}<span>${esc(nameOf(s))}</span><b>${e.st === "pre" ? "" : (s[1] ?? 0)}${s[2] != null ? ` (${s[2]})` : ""}</b></div>`;
-  return `<a class="bm ${e.st}" href="#/copa" data-goto="${e.id}">${row(e.h)}${row(e.a)}<div class="bi">${statusLabel(e)}${e.st === "pre" && !e.tbd ? " · " + fShort.format(new Date(e.d)) : ""}${e.v ? " · " + esc(e.v) : ""}</div></a>`;
+  const when = e.st === "pre" ? (e.tbd ? "A confirmar" : fShort.format(new Date(e.d)) + " " + fHour.format(new Date(e.d))) : statusLabel(e);
+  const row = (s) => `<div class="cb-t${w && w[0] === s[0] ? " w" : ""}${w && w[0] !== s[0] ? " l" : ""}">${img(s[0])}<span>${esc(nameOf(s))}</span><b>${e.st === "pre" ? "" : (s[1] ?? 0)}${s[2] != null ? `<small>(${s[2]})</small>` : ""}</b></div>`;
+  return `<a class="cb-m ${e.st}" href="#/copa" data-goto="${e.id}" title="${esc(when + (e.v ? " · " + e.v : ""))}">${row(e.h)}${row(e.a)}</a>`;
 }
 function viewCCuadro() {
-  const evs = cEvents().sort((a, b) => a.d.localeCompare(b.d) || a.id.localeCompare(b.id));
-  const need = { r16: 8, qf: 4, sf: 2, f: 1 };
-  // Cuadro desde octavos; las rondas anteriores (32avos y 16avos) se ven en Partidos
-  const cols = ["r16", "qf", "sf", "f"].map((r) => {
-    const list = evs.filter((e) => e.r === r);
-    return `<div class="bcol"><h3>${cLabel(r).replace(" de final", "")}</h3>${Array.from({ length: need[r] }, (_, i) => cBracketMatch(list[i])).join("")}</div>`;
+  const evs = cEvents();
+  const slots = buildBracket(evs, S.cuadro?.[cSeason()]);
+  const cols = BR_ROUNDS.map((r, k) => {
+    const list = slots[k];
+    const pairs = [];
+    for (let i = 0; i < list.length; i += 2) pairs.push(list.slice(i, i + 2));
+    const body = k === BR_ROUNDS.length - 1
+      ? `<div class="cb-pair solo"><div class="cb-slot">${cbMatch(list[0])}</div></div>`
+      : pairs.map((p) => `<div class="cb-pair">${p.map((e) => `<div class="cb-slot">${cbMatch(e)}</div>`).join("")}</div>`).join("");
+    return `<div class="cb-col${k ? " in" : ""}"><h3>${BR_TITLE[r]}</h3><div class="cb-body">${body}</div></div>`;
   }).join("");
-  // Camino de cada equipo que sigue en carrera
-  const early = ["r64", "r32"].map((r) => {
-    const list = evs.filter((e) => e.r === r);
-    if (!list.length) return "";
-    const pas = list.filter((e) => cWinner(e)).length;
-    return `<div class="stat"><b>${pas}/${list.length}</b><span>${cLabel(r)} jugados</span></div>`;
-  }).join("");
-  const started = evs.some((e) => ["r16", "qf", "sf", "f"].includes(e.r));
-  return `${cYearSeg()}<div class="card"><h2>Cuadro · Copa Argentina ${cSeason()}<small>Partido único · penales si empatan</small></h2>
+  return `${cYearSeg()}<div class="card cb-card"><h2>Cuadro · Copa Argentina ${cSeason()}<small>Deslizá para ver todas las rondas →</small></h2>
     ${cChampion(evs)}
-    ${early ? `<div class="stats">${early}</div>` : ""}
-    ${started ? `<div class="bracket">${cols}</div>` : `<p class="empty">El cuadro desde octavos aparece cuando se definan los cruces. Las rondas anteriores están en <a href="#/copa">Partidos</a>.</p>`}</div>`;
+    <div class="cb-wrap"><div class="cb">${cols}</div></div></div>`;
 }
 function viewCNoticias() {
   if (!S.news) return `<p class="loading">Cargando noticias…</p>`;
