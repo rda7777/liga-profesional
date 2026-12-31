@@ -53,5 +53,11 @@ export const NAMES = {
   // Descendidos en 2026 (ya no están en TEAMS)
   "9739": "Aldosivi", "full9739": "Aldosivi",
   "19685": "Est. Río Cuarto", "full19685": "Estudiantes (Río Cuarto)",
+  // Nombres que ESPN corta a 12 letras (Copa Argentina)
+  "17748": "Sol de América", "full17748": "Sol de América (Formosa)",
+  "17749": "Defensores (VR)", "full17749": "Defensores de Belgrano (Villa Ramallo)",
+  "10054": "Excursionistas", "full10054": "Excursionistas",
+  "131651": "Gimnasia (Chivilcoy)", "full131651": "Gimnasia y Esgrima (Chivilcoy)",
+  "131652": "Atenas (RC)", "full131652": "Atenas (Río Cuarto)",
 };
 export const teamName = (id, fallback = "") => TEAMS[id]?.short || NAMES[id] || (fallback || "").trim() || "A confirmar";
